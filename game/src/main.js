@@ -4,14 +4,17 @@ import { bindGardenControls } from './input.js';
 import { GardenRenderer } from './renderer.js';
 import {
   advanceNightAndGrow,
+  buildShowcaseState,
   buyMarketItem,
+  enterVillageContest,
   harvestGardenBed,
   refillWateringCan,
   selectTool,
+  sellBasketAtMarket,
+  sprayPesticideAll,
   useActiveToolOnBed,
 } from './simulation.js';
 import { createInitialGardenState, getCropGrowthStage } from './state.js';
-import { buildShowcaseState } from './simulation.js';
 
 const params = new URLSearchParams(window.location.search);
 const sceneParam = params.get('scene');
@@ -27,11 +30,10 @@ function syncUi() {
   renderHud(state, callbacks);
 }
 
-function actOnBed(bedId) {
-  const bed = state.beds[bedId];
-  if (bed && bed.cropId && getCropGrowthStage(bed) === 5 && state.activeTool === 'water') {
-    // Allow quick harvest when clicking a ripe bed if user wasn't trying to water dry soil
-    const res = harvestGardenBed(state, bedId);
+function actOnBed(plotId) {
+  const plot = state.beds[plotId];
+  if (plot && plot.cropId && getCropGrowthStage(plot) === 5 && state.activeTool === 'water') {
+    const res = harvestGardenBed(state, plotId);
     if (res.ok) {
       audio.playHarvestChime();
       syncUi();
@@ -39,9 +41,12 @@ function actOnBed(bedId) {
     }
   }
   const prevTool = state.activeTool;
-  const res = useActiveToolOnBed(state, bedId);
+  const res = useActiveToolOnBed(state, plotId);
   if (res.ok) {
     if (prevTool === 'water') audio.playWaterPour();
+    else if (prevTool === 'pollinate') audio.playPollinate();
+    else if (prevTool === 'bag') audio.playBagRustle();
+    else if (prevTool === 'tend') audio.playTendPluck();
     else if (prevTool === 'harvest') audio.playHarvestChime();
     else audio.playPlant();
   }
@@ -53,16 +58,14 @@ const callbacks = {
     hoverTarget = target;
     canvas.style.cursor = target ? 'pointer' : 'default';
   },
-  onBedClick(bedId) {
-    actOnBed(bedId);
+  onBedClick(plotId) {
+    actOnBed(plotId);
   },
   onActSelectedBed() {
     actOnBed(state.selectedBed);
   },
-  onMoveSelection(dx, dy) {
-    const col = (state.selectedBed % 3 + dx + 3) % 3;
-    const row = (Math.floor(state.selectedBed / 3) + dy + 2) % 2;
-    state.selectedBed = row * 3 + col;
+  onMoveSelection(delta) {
+    state.selectedBed = (state.selectedBed + delta + 8) % 8;
     state.gardener.bedId = state.selectedBed;
     syncUi();
   },
@@ -76,6 +79,18 @@ const callbacks = {
   },
   onRefill() {
     if (refillWateringCan(state).ok) audio.playWaterPour();
+    syncUi();
+  },
+  onSpray() {
+    if (sprayPesticideAll(state).ok) audio.playSpray();
+    syncUi();
+  },
+  onEnterContest() {
+    if (enterVillageContest(state).ok) audio.playMarketRegister();
+    syncUi();
+  },
+  onSell() {
+    if (sellBasketAtMarket(state).ok) audio.playMarketRegister();
     syncUi();
   },
   onEndDay() {
@@ -133,7 +148,6 @@ function frame(now) {
 
 requestAnimationFrame(frame);
 
-// Expose read-only test handle for automated gameplay verification
 window.__SUNSTEAD_DEBUG__ = {
   getState: () => state,
   callbacks,

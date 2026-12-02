@@ -10,73 +10,94 @@ export function createRng(seed = 1) {
   };
 }
 
-export function createGardenBed(id) {
+export function createPlot(id) {
+  const habitat = id >= 6 ? 'pond' : 'land';
   return {
     id,
-    row: Math.floor(id / 3),
-    col: id % 3,
+    habitat,
+    row: habitat === 'land' ? Math.floor(id / 3) : id - 6,
+    col: habitat === 'land' ? id % 3 : -1,
     cropId: null,
     growth: 0,
-    moisture: 42,
+    moisture: habitat === 'pond' ? 92 : 46,
     compostDays: 0,
-    wateredToday: false,
-    plantedDay: 0,
+    pollinated: false, // false | 'self' | 'bee' | 'hand'
+    bagged: false,
+    weeds: 0,
+    pest: null,
+    disease: null,
     companionBoost: false,
   };
 }
 
-export function getCropGrowthStage(bed) {
-  if (!bed.cropId) return 0;
-  const crop = CROP_CATALOG[bed.cropId];
+export function getCropGrowthStage(plot) {
+  if (!plot.cropId) return 0;
+  const crop = CROP_CATALOG[plot.cropId];
   if (!crop) return 0;
-  const ratio = Math.min(1, bed.growth / crop.nights);
+  const ratio = Math.min(1, plot.growth / crop.nights);
   if (ratio >= 1) return 5;
   if (ratio >= 0.72) return 4;
-  if (ratio >= 0.45) return 3;
+  if (ratio >= 0.44) return 3;
   if (ratio >= 0.2) return 2;
   return 1;
 }
 
 export function refreshCompanionAuras(state) {
-  for (const bed of state.beds) {
-    bed.companionBoost = false;
-  }
-  for (const bed of state.beds) {
-    if (bed.cropId === 'marigold' && getCropGrowthStage(bed) >= 3) {
-      for (const nId of getAdjacentBedIds(bed.id)) {
+  for (const plot of state.beds) plot.companionBoost = false;
+  for (const plot of state.beds) {
+    if (plot.cropId === 'marigold' && getCropGrowthStage(plot) >= 3) {
+      for (const nId of getAdjacentBedIds(plot.id)) {
         state.beds[nId].companionBoost = true;
       }
     }
   }
 }
 
+export function rollMarketTrend(rng) {
+  const step = (min, max) => Number((min + rng() * (max - min)).toFixed(2));
+  return {
+    land: step(0.92, 1.18),
+    pond: step(0.96, 1.24),
+    hybrid: step(1.05, 1.32),
+  };
+}
+
 export function createInitialGardenState(seed = 2026) {
+  const rng = createRng(seed);
   const schedule = getDaySchedule(1);
   return {
     seed,
-    rng: createRng(seed),
+    rng,
     day: 1,
     seasonId: schedule.season.id,
     weatherId: schedule.weather.id,
-    phase: 'playing', // 'playing' | 'finished'
-    gold: 56,
+    phase: 'playing',
+    gold: 64,
     totalRevenue: 0,
     canCharges: 6,
     canMax: 6,
     canTier: 1,
-    wellWater: 8,
+    wellWater: 9,
     wellMax: 10,
+    pondLevel: 82,
     compost: 2,
+    paperBags: 3,
+    organicScore: 100,
+    pesticideUses: 0,
+    beeCount: 3,
+    pollenBrush: null,
     activeTool: 'water',
     selectedBed: 0,
-    beds: Array.from({ length: 6 }, (_, i) => createGardenBed(i)),
+    beds: Array.from({ length: 8 }, (_, i) => createPlot(i)),
     seeds: {
-      radish: 3,
+      radish: 2,
       lettuce: 2,
       marigold: 2,
       strawberry: 1,
       tomato: 1,
       pumpkin: 1,
+      watercress: 2,
+      lotus: 1,
     },
     harvested: {
       radish: 0,
@@ -85,18 +106,28 @@ export function createInitialGardenState(seed = 2026) {
       strawberry: 0,
       tomato: 0,
       pumpkin: 0,
+      watercress: 0,
+      lotus: 0,
+      sunburst_tomato: 0,
+      frostmoon_pumpkin: 0,
+      ruby_dewberry: 0,
     },
+    basketLots: [],
+    stallDisplay: [],
     completedContracts: [],
+    wonRibbons: [],
+    enteredContests: [],
+    hybridsBred: 0,
+    baggedHarvests: 0,
+    marketTrend: rollMarketTrend(rng),
     gardener: {
-      bedId: 1,
+      bedId: 0,
       action: 'idle',
       actionTimer: 0,
-      facing: 1,
     },
     particles: [],
     popups: [],
-    notice: 'Spring Day 1: Plant fast radishes or long-season crowns, water beds, and pair crops beside Golden Marigolds.',
-    history: [],
+    notice: 'Spring Day 1: Grow land crops & pond lotus, breed hybrids with [P], bag fruit [B], tend pests organically [T], and sell at the Market [M]!',
     helpOpen: false,
     muted: true,
     showMode: false,

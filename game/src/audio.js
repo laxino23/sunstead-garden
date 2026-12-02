@@ -33,13 +33,32 @@ export class GardenAudioEngine {
 
   playPlant() {
     this.tone(240, 0.09, 'triangle', 0.07, 0);
-    this.tone(320, 0.08, 'sine', 0.05, 0.05);
+    this.tone(330, 0.08, 'sine', 0.05, 0.05);
   }
 
   playWaterPour() {
     this.tone(420, 0.08, 'sine', 0.05, 0);
-    this.tone(540, 0.09, 'sine', 0.05, 0.06);
-    this.tone(660, 0.11, 'sine', 0.04, 0.12);
+    this.tone(550, 0.09, 'sine', 0.05, 0.06);
+    this.tone(680, 0.11, 'sine', 0.04, 0.12);
+  }
+
+  playPollinate() {
+    this.tone(740, 0.09, 'sine', 0.06, 0);
+    this.tone(987.77, 0.14, 'triangle', 0.06, 0.06);
+  }
+
+  playBagRustle() {
+    this.tone(310, 0.06, 'triangle', 0.06, 0);
+    this.tone(415, 0.07, 'triangle', 0.05, 0.04);
+  }
+
+  playTendPluck() {
+    this.tone(460, 0.07, 'sine', 0.06, 0);
+    this.tone(610, 0.09, 'sine', 0.05, 0.05);
+  }
+
+  playSpray() {
+    this.tone(210, 0.14, 'sawtooth', 0.04, 0);
   }
 
   playHarvestChime() {
@@ -48,9 +67,15 @@ export class GardenAudioEngine {
     this.tone(783.99, 0.22, 'triangle', 0.09, 0.14);
   }
 
+  playMarketRegister() {
+    this.tone(880, 0.07, 'sine', 0.06, 0);
+    this.tone(1174.66, 0.08, 'sine', 0.06, 0.05);
+    this.tone(1567.98, 0.16, 'sine', 0.07, 0.1);
+  }
+
   playCoinClink() {
     this.tone(987.77, 0.08, 'sine', 0.06, 0);
-    this.tone(1318.51, 0.15, 'sine', 0.06, 0.05);
+    this.tone(1318.51, 0.14, 'sine', 0.06, 0.05);
   }
 
   playNightBell() {
