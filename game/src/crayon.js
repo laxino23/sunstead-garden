@@ -1,3 +1,30 @@
+export function createPaperPatternTile(size = 128) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  let seed = 4242;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 240; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(130, 112, 86, 0.055)' : 'rgba(255, 255, 252, 0.075)';
+    ctx.beginPath();
+    ctx.arc(rand() * size, rand() * size, 0.6 + rand() * 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(155, 138, 108, 0.04)';
+  ctx.lineWidth = 1;
+  for (let y = 4; y < size; y += 8) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+    ctx.stroke();
+  }
+  return canvas;
+}
+
 export function createPaperGrainCanvas(width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;

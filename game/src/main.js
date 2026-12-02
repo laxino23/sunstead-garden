@@ -65,8 +65,18 @@ const callbacks = {
   onActSelectedBed() {
     actOnBed(state.selectedBed);
   },
-  onMoveSelection(delta) {
-    state.selectedBed = (state.selectedBed + delta + 8) % 8;
+  onMoveDir(dx, dy) {
+    // 2D grid: [6, 0, 1, 2] on row 0; [7, 3, 4, 5] on row 1
+    const rows = [[6, 0, 1, 2], [7, 3, 4, 5]];
+    let r = 0;
+    let c = 1;
+    for (let ri = 0; ri < 2; ri++) {
+      const ci = rows[ri].indexOf(state.selectedBed);
+      if (ci !== -1) { r = ri; c = ci; }
+    }
+    const nr = (r + dy + 2) % 2;
+    const nc = (c + dx + 4) % 4;
+    state.selectedBed = rows[nr][nc];
     state.gardener.bedId = state.selectedBed;
     syncUi();
   },
@@ -155,5 +165,6 @@ requestAnimationFrame(frame);
 
 window.__SUNSTEAD_DEBUG__ = {
   getState: () => state,
+  renderer,
   callbacks,
 };

@@ -54,10 +54,10 @@ export function bindGardenControls(canvas, handlers) {
     else if (key >= '1' && key <= '8') {
       const cropId = SEED_ORDER[Number(key) - 1];
       if (cropId) handlers.onSelectTool(`seed:${cropId}`);
-    } else if (key === 'arrowleft' || key === 'a') handlers.onMoveSelection(-1);
-    else if (key === 'arrowright' || key === 'd') handlers.onMoveSelection(1);
-    else if (key === 'arrowup') handlers.onMoveSelection(-3);
-    else if (key === 'arrowdown' || key === 's') handlers.onMoveSelection(3);
+    } else if (key === 'arrowleft' || key === 'a') handlers.onMoveDir(-1, 0);
+    else if (key === 'arrowright' || key === 'd') handlers.onMoveDir(1, 0);
+    else if (key === 'arrowup') handlers.onMoveDir(0, -1);
+    else if (key === 'arrowdown' || key === 's') handlers.onMoveDir(0, 1);
     else if (key === ' ' || key === 'enter') {
       event.preventDefault();
       handlers.onActSelectedBed();

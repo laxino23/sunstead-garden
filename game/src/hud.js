@@ -8,7 +8,7 @@ import {
   getNextRent,
   getOrganicMultiplier,
 } from './crops.js';
-import { getContestForDay, getNextContest } from './contests.js';
+import { getContestForDay, getContestsForDay, getNextContest } from './contests.js';
 import { getBasketTotalValue } from './simulation.js';
 
 const WEATHER_GLYPHS = {
@@ -62,7 +62,8 @@ export function renderHud(state, callbacks) {
     const count = state.seeds[cropId] ?? 0;
     const isSelected = state.activeTool === `seed:${cropId}`;
     const habTag = crop.habitat === 'pond' ? '🌊' : '🌱';
-    return `<div class="seed-card ${isSelected ? 'is-selected' : ''}">
+    const habCls = crop.habitat === 'pond' ? 'is-pond' : 'is-land';
+    return `<div class="seed-card ${habCls} ${isSelected ? 'is-selected' : ''}">
       <button class="seed-pick" data-tool="seed:${cropId}" title="${crop.name} (${crop.nights}n · ${crop.baseValue}g)">
         <span class="seed-name">${habTag} ${crop.shortName}</span>
         <span class="seed-sub">[${index + 1}] ×${count}</span>
@@ -75,11 +76,13 @@ export function renderHud(state, callbacks) {
   const ecoPct = Math.round((getOrganicMultiplier(state.organicScore) - 1) * 100);
   const ecoTag = ecoPct >= 0 ? `+${ecoPct}%` : `${ecoPct}%`;
   const todayFair = getContestForDay(state.day);
+  const dayContests = getContestsForDay(state.day);
+  const allTodayJudged = dayContests.length > 0 && dayContests.every((c) => state.enteredContests.includes(c.id));
   const nextFair = getNextContest(state.day);
   const fairHtml = todayFair
     ? `<div class="fair-banner is-live">
         <span>${todayFair.glyph} <b>${todayFair.day === 12 ? 'D12 Double Fair' : todayFair.shortLabel}</b></span>
-        <button class="btn-fair" data-action="enter-contest" ${state.basketLots.length === 0 ? 'disabled' : ''}>Enter [J]</button>
+        <button class="btn-fair" data-action="enter-contest" ${allTodayJudged || state.basketLots.length === 0 ? 'disabled' : ''}>${allTodayJudged ? 'Judged ✓' : 'Enter [J]'}</button>
       </div>`
     : `<div class="fair-banner">
         <span>${nextFair ? `${nextFair.glyph} D${nextFair.day} Fair` : '🏆 Fairs Done'}</span>

@@ -212,6 +212,20 @@ export function tendWeedsAndPests(state, plotId) {
   state.selectedBed = plotId;
   state.gardener.bedId = plotId;
   if (plot.weeds === 0 && !plot.pest && !plot.disease) {
+    if (plot.rotten && plot.cropId) {
+      plot.cropId = null;
+      plot.rotten = false;
+      plot.growth = 0;
+      plot.pollinated = false;
+      plot.bagged = false;
+      plot.chemicalResidue = false;
+      state.organicScore = Math.min(100, state.organicScore + 2);
+      refreshCompanionAuras(state);
+      spawnParticles(state, plotId, 'soil', 10);
+      spawnPopup(state, plotId, 'Cleared +2%', '#3a7a42');
+      state.notice = `Composted rotten bed (${state.organicScore}% Organic).`;
+      return { ok: true };
+    }
     state.notice = `${plotLabel(plot)} is already clean of weeds, pests, and mildew.`;
     return { ok: false };
   }
@@ -293,7 +307,7 @@ export function harvestGardenBed(state, plotId) {
   state.gardener.bedId = plotId;
   const stage = getCropGrowthStage(plot);
   const crop = CROP_CATALOG[plot.cropId];
-  if (stage < 5) {
+  if (stage < 5 && !plot.rotten) {
     state.notice = `${crop.name} needs ${Math.max(0, crop.nights - plot.growth)} more wet night(s).`;
     return { ok: false };
   }
@@ -508,7 +522,7 @@ export function advanceNightAndGrow(state) {
       plot.moisture = Math.min(100, plot.moisture + today.weather.rainMoisture);
     }
 
-    if (plot.cropId && plot.moisture >= 35) {
+    if (plot.cropId && !plot.rotten && plot.moisture >= 35) {
       const crop = CROP_CATALOG[plot.cropId];
       const stage = getCropGrowthStage(plot);
       if (crop.pollination === 'bee' && !plot.pollinated && stage >= 2 && state.beeCount > 0) {
@@ -533,11 +547,11 @@ export function advanceNightAndGrow(state) {
         rotted++;
       }
       if (plot.weeds < 2 && state.rng() < 0.18) plot.weeds += 1;
-      if (plot.cropId && !plot.bagged && !plot.pest) {
+      if (plot.cropId && !plot.rotten && !plot.bagged && !plot.pest) {
         const crop = CROP_CATALOG[plot.cropId];
         if (crop.pest && state.rng() < 0.22) { plot.pest = crop.pest; plot.pestAge = 0; }
       }
-      if (plot.cropId && !plot.bagged && !plot.disease && state.rng() < today.weather.mildewRisk) {
+      if (plot.cropId && !plot.rotten && !plot.bagged && !plot.disease && state.rng() < today.weather.mildewRisk) {
         plot.disease = 'mildew';
         plot.diseaseAge = 0;
       }
@@ -701,13 +715,27 @@ export function buildShowcaseState(sceneName) {
   pollinatePlot(s, 0);
   if (sceneName === 'summer') {
     for (const p of s.beds) { p.pest = null; p.disease = null; p.rotten = false; }
+    // Keep Bed 1 displaying ripe bagged Sunburst Heirloom, plus lush Bed 5 & Bed 6!
+    s.beds[0].cropId = 'sunburst_tomato';
     s.beds[0].growth = 4;
+    s.beds[0].pollinated = 'hand';
+    s.beds[0].bagged = false;
+    s.beds[4].cropId = 'lettuce';
+    s.beds[4].growth = 3;
+    s.beds[5].cropId = 'strawberry';
     s.beds[5].growth = 4;
+    s.beds[5].pollinated = 'bee';
     buyMarketItem(s, 'paper-bags');
     bagFruitInPlot(s, 0);
     bagFruitInPlot(s, 5);
-    harvestGardenBed(s, 5);
+    // Enter D6 Best-Of Fair using a harvested Radish/Tomato in basket if needed
+    s.beds[3].cropId = 'tomato';
+    s.beds[3].growth = 4;
+    s.beds[3].bagged = true;
+    harvestGardenBed(s, 3);
     enterVillageContest(s);
+    s.beds[3].cropId = 'radish';
+    s.beds[3].growth = 2;
     s.beds[2].pest = 'beetle';
     s.gardener.bedId = 7;
     s.gardener.action = 'pollinate';
@@ -744,9 +772,12 @@ export function buildShowcaseState(sceneName) {
   s.beds[2].bagged = true;
   if (sceneName === 'autumn') {
     for (const p of s.beds) { p.pest = null; p.disease = null; p.rotten = false; }
+    s.beds[0].cropId = 'sunburst_tomato';
     s.beds[0].growth = 4;
-    harvestGardenBed(s, 0);
-    // Keep 1 rotten wilted lettuce in Bed 5 for Day 12 Worst-Tasting Fair!
+    s.beds[0].pollinated = 'hand';
+    harvestGardenBed(s, 0); // leaves 1 Sunburst lot in Basket so green Sell button lights up!
+    s.beds[0].cropId = 'tomato';
+    s.beds[0].growth = 3;
     s.beds[4].cropId = 'lettuce';
     s.beds[4].growth = 3;
     s.beds[4].rotten = true;

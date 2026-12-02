@@ -1,6 +1,6 @@
 import { CROP_CATALOG, SEASONS } from './crops.js';
 import { getCropGrowthStage } from './state.js';
-import { createPaperGrainCanvas, crayonEllipse, crayonPolygon, crayonRoundRect } from './crayon.js';
+import { createPaperPatternTile, crayonEllipse, crayonPolygon, crayonRoundRect } from './crayon.js';
 import { drawBedWeeds, drawCropInBed } from './art-crops.js';
 
 export const CANVAS_W = 1280;
@@ -25,7 +25,13 @@ export class GardenRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.time = 0;
-    this.paperGrain = typeof document !== 'undefined' ? createPaperGrainCanvas(CANVAS_W, CANVAS_H) : null;
+    this.backdropCache = null;
+    this.backdropKey = '';
+    this.paperPattern = null;
+    if (typeof document !== 'undefined') {
+      const tile = createPaperPatternTile(128);
+      this.paperPattern = this.ctx.createPattern(tile, 'repeat');
+    }
   }
 
   resize() {
@@ -35,17 +41,45 @@ export class GardenRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  ensureBackdropCache(season, weatherId, isTwilight) {
+    const key = `${season.id}|${weatherId}|${isTwilight ? 1 : 0}`;
+    if (this.backdropCache && this.backdropKey === key) return;
+    if (!this.backdropCache && typeof document !== 'undefined') {
+      this.backdropCache = document.createElement('canvas');
+      this.backdropCache.width = CANVAS_W;
+      this.backdropCache.height = CANVAS_H;
+    }
+    if (!this.backdropCache) return;
+
+    this.backdropKey = key;
+    const bctx = this.backdropCache.getContext('2d');
+    bctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    this.bakeSkyAndHills(bctx, season, weatherId, isTwilight);
+    this.bakeEnvironmentAndPondRim(bctx, season, isTwilight);
+    if (this.paperPattern) {
+      bctx.save();
+      bctx.fillStyle = this.paperPattern;
+      bctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      bctx.restore();
+    }
+  }
+
   render(state, dt = 0.016, hoverTarget = null) {
     this.time += dt;
     const ctx = this.ctx;
     const season = SEASONS[state.seasonId] ?? SEASONS.spring;
-    const isTwilight = state.phase === 'finished';
+    const isTwilight = state.phase === 'finished' || state.phase === 'bankrupt';
 
+    this.ensureBackdropCache(season, state.weatherId, isTwilight);
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    this.drawSkyAndHills(ctx, season, state.weatherId, isTwilight);
-    this.drawBackdrop(ctx, season, state, isTwilight, hoverTarget === 'stall');
+    if (this.backdropCache) {
+      ctx.drawImage(this.backdropCache, 0, 0);
+    }
+
+    this.drawDriftingClouds(ctx, state.weatherId);
+    this.drawMarketStall(ctx, state, isTwilight, hoverTarget === 'stall');
     this.drawRainWell(ctx, state, hoverTarget === 'well');
-    this.drawAquaticPondShell(ctx, state);
+    this.drawPondWaterAndKoi(ctx, state);
 
     for (const layout of BED_LAYOUT) {
       const plot = state.beds[layout.id];
@@ -60,21 +94,14 @@ export class GardenRenderer {
     if (state.farmhandHired) this.drawFarmhand(ctx, state);
     this.drawBeesAndWeather(ctx, state, season, isTwilight);
     this.drawParticlesAndPopups(ctx, state);
-
-    if (this.paperGrain) {
-      ctx.save();
-      ctx.globalAlpha = 0.18;
-      ctx.globalCompositeOperation = 'multiply';
-      ctx.drawImage(this.paperGrain, 0, 0);
-      ctx.restore();
-    }
+    if (hoverTarget && !state.showMode) this.drawHoverHint(ctx, hoverTarget);
   }
 
-  drawSkyAndHills(ctx, season, weatherId, isTwilight) {
+  bakeSkyAndHills(ctx, season, weatherId, isTwilight) {
     const sky = ctx.createLinearGradient(0, 0, 0, 265);
     if (isTwilight) {
-      sky.addColorStop(0, '#3a465c');
-      sky.addColorStop(1, '#db9166');
+      sky.addColorStop(0, '#39455c');
+      sky.addColorStop(1, '#dc9165');
     } else if (weatherId === 'shower') {
       sky.addColorStop(0, '#8ba3b5');
       sky.addColorStop(1, '#cad6db');
@@ -86,12 +113,6 @@ export class GardenRenderer {
     ctx.fillRect(0, 0, CANVAS_W, 265);
 
     crayonEllipse(ctx, isTwilight ? 816 : 828, 120, 34, 34, isTwilight ? '#ffe3a8' : '#fff3c4', '#e5c977', 7, 1.4);
-
-    for (const [cx, cy, r, s] of [[200, 108, 26, 1], [370, 96, 20, 2], [610, 112, 22, 3]]) {
-      const dx = ((cx + this.time * 5) % 940) - 40;
-      const col = weatherId === 'shower' ? 'rgba(218,226,232,0.75)' : 'rgba(255,252,244,0.75)';
-      crayonEllipse(ctx, dx, cy, r * 1.35, r * 0.72, col, 'rgba(130,122,110,0.2)', s, 1);
-    }
 
     ctx.fillStyle = isTwilight ? '#4c5749' : season.hillFar;
     ctx.beginPath();
@@ -113,15 +134,37 @@ export class GardenRenderer {
 
     const lawn = ctx.createLinearGradient(0, 262, 0, CANVAS_H);
     lawn.addColorStop(0, isTwilight ? '#334230' : season.meadow);
-    lawn.addColorStop(1, isTwilight ? '#253224' : '#577748');
+    lawn.addColorStop(1, isTwilight ? '#253224' : '#547445');
     ctx.fillStyle = lawn;
     ctx.fillRect(0, 262, CANVAS_W, CANVAS_H - 262);
 
-    // Cobblestone terrace behind 6 cedar beds
+    // Subtle meadow grass tufts & wildflowers
+    for (let i = 0; i < 24; i++) {
+      const gx = 32 + ((i * 113) % 940);
+      const gy = 278 + ((i * 79) % 365);
+      if (gx > 235 && gx < 980 && gy > 280 && gy < 600) continue;
+      if (gx < 230 && gy > 345 && gy < 605) continue;
+      ctx.strokeStyle = isTwilight ? '#465e41' : '#7ba664';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx - 3, gy - 7);
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + 3, gy - 6);
+      ctx.stroke();
+      if (i % 3 === 0) {
+        ctx.fillStyle = season.id === 'autumn' ? '#e89b44' : '#fff7d6';
+        ctx.beginPath();
+        ctx.arc(gx + 5, gy - 4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Cobblestone courtyard behind 6 cedar beds
     crayonRoundRect(ctx, 246, 286, 738, 306, 22, isTwilight ? '#574e42' : '#ddd1b9', isTwilight ? '#3d352c' : '#8c7d65', 11, 2.2);
   }
 
-  drawBackdrop(ctx, season, state, isTwilight, stallHovered) {
+  bakeEnvironmentAndPondRim(ctx, season, isTwilight) {
     // Hand-drawn wooden fence
     ctx.fillStyle = isTwilight ? '#6d5846' : '#c6ae8b';
     ctx.fillRect(0, 246, 1000, 7);
@@ -137,7 +180,7 @@ export class GardenRenderer {
     }
 
     // Seasonal crayon trees
-    for (const [tx, ty, sc, s] of [[210, 236, 0.96, 1], [866, 232, 1.04, 2]]) {
+    for (const [tx, ty, sc, s] of [[212, 236, 0.96, 1], [868, 232, 1.04, 2]]) {
       crayonRoundRect(ctx, tx - 7 * sc, ty - 40 * sc, 14 * sc, 52 * sc, 3, '#6e4c34', '#3b2618', s, 1.4);
       const cMain = isTwilight ? '#5c4438' : season.foliage;
       const cHi = isTwilight ? '#76543d' : season.foliageHighlight;
@@ -147,24 +190,43 @@ export class GardenRenderer {
       crayonEllipse(ctx, tx - 6 * sc, ty - 66 * sc, 18 * sc, 15 * sc, cHi, null, s + 13, 1);
     }
 
-    // Farmers' Market Stall (center-top above beds)
-    this.drawMarketStall(ctx, state, isTwilight, stallHovered);
-
-    // Potting cottage with chimney
-    const cx = 678;
+    // Potting cottage with chimney & window box
+    const cx = 682;
     const cy = 168;
     crayonRoundRect(ctx, cx + 82, cy - 2, 14, 26, 2, '#8e5742', '#42281e', 21, 1.4);
     crayonRoundRect(ctx, cx, cy + 28, 108, 62, 4, isTwilight ? '#877865' : '#f3ead5', '#46382b', 22, 1.8);
-    crayonPolygon(
-      ctx,
-      [[cx - 12, cy + 32], [cx + 54, cy - 8], [cx + 120, cy + 32]],
-      isTwilight ? '#623a29' : '#a45334',
-      '#462417',
-      23,
-      1.8
-    );
+    crayonPolygon(ctx, [[cx - 12, cy + 32], [cx + 54, cy - 8], [cx + 120, cy + 32]], isTwilight ? '#623a29' : '#a45334', '#462417', 23, 1.8);
     crayonRoundRect(ctx, cx + 18, cy + 50, 24, 40, 2, '#5e3d28', '#332014', 24, 1.4);
     crayonRoundRect(ctx, cx + 58, cy + 46, 30, 24, 2, isTwilight ? '#ffd478' : '#b7d4dc', '#4a3322', 25, 1.5);
+
+    // Mossy stone pond shell + bamboo spillway from well
+    crayonRoundRect(ctx, 20, 358, 204, 232, 28, '#7b786c', '#3c3a34', 61, 2.2);
+    for (let i = 0; i < 20; i++) {
+      const ang = (i / 20) * Math.PI * 2;
+      const sx = 122 + Math.cos(ang) * 96;
+      const sy = 474 + Math.sin(ang) * 112;
+      crayonEllipse(ctx, sx, sy, 12, 8.5, i % 3 === 0 ? '#788f64' : '#9c9689', '#3f3d36', i + 90, 1.2);
+    }
+    // Cattail reeds on pond corner
+    for (const [rx, ry] of [[24, 576], [33, 582]]) {
+      ctx.strokeStyle = '#476e37';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 2, ry - 26);
+      ctx.stroke();
+      crayonEllipse(ctx, rx - 2, ry - 22, 3, 6.5, '#6b4428', '#331e10', rx, 1);
+    }
+    // Bamboo trickle chute from stone well to pond
+    crayonRoundRect(ctx, 88, 326, 10, 38, 3, '#a89352', '#4a3d1f', 66, 1.2);
+  }
+
+  drawDriftingClouds(ctx, weatherId) {
+    const col = weatherId === 'shower' ? 'rgba(218,226,232,0.75)' : 'rgba(255,252,244,0.76)';
+    for (const [cx, cy, r, s] of [[200, 108, 26, 1], [370, 96, 20, 2], [610, 112, 22, 3]]) {
+      const dx = ((cx + this.time * 5) % 940) - 40;
+      crayonEllipse(ctx, dx, cy, r * 1.35, r * 0.72, col, 'rgba(130,122,110,0.2)', s, 1);
+    }
   }
 
   drawMarketStall(ctx, state, isTwilight, hovered) {
@@ -175,13 +237,10 @@ export class GardenRenderer {
       ctx.lineWidth = 3;
       ctx.strokeRect(x - 4, y - 4, w + 8, h + 8);
     }
-    // Timber posts
     crayonRoundRect(ctx, x + 8, y + 26, 8, 66, 2, '#734b2e', '#3b2515', 31, 1.3);
     crayonRoundRect(ctx, x + w - 16, y + 26, 8, 66, 2, '#734b2e', '#3b2515', 32, 1.3);
-    // Counter
     crayonRoundRect(ctx, x + 4, y + 58, w - 8, 34, 4, isTwilight ? '#6e523a' : '#ba8856', '#462f1d', 33, 1.6);
 
-    // Produce crates displayed on counter (reflects actual harvested produce!)
     const display = state.stallDisplay.slice(-10);
     display.forEach((item, idx) => {
       const px = x + 18 + (idx % 5) * 26;
@@ -189,7 +248,6 @@ export class GardenRenderer {
       crayonEllipse(ctx, px, py, 6.5, 5.5, item.accent, '#3b2b1e', idx + 90, 1.1);
     });
 
-    // Striped red & cream awning
     const stripes = 6;
     const sw = w / stripes;
     for (let i = 0; i < stripes; i++) {
@@ -203,7 +261,6 @@ export class GardenRenderer {
       );
     }
 
-    // Hanging Village Fair prize ribbons along awning
     state.wonRibbons.slice(0, 4).forEach((rib, idx) => {
       const rx = x + 22 + idx * 32;
       const ry = y + 26;
@@ -224,8 +281,9 @@ export class GardenRenderer {
       ctx.fill();
       ctx.stroke();
     });
+
     ctx.fillStyle = '#233329';
-    ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '700 10.5px "Chalkboard SE", ui-rounded, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     const pending = state.basketLots.length;
     ctx.fillText(pending > 0 ? `Market (${pending} ready)` : 'Market Stall', x + w / 2, y + 80);
@@ -249,45 +307,78 @@ export class GardenRenderer {
     ctx.fillRect(x + w - 22, y + 14, 6, 34);
     crayonPolygon(ctx, [[x + 4, y + 18], [x + w / 2, y - 2], [x + w - 4, y + 18]], '#945235', '#422417', 53, 1.5);
 
-    ctx.fillStyle = 'rgba(34, 51, 40, 0.9)';
+    ctx.fillStyle = 'rgba(34, 51, 40, 0.92)';
     ctx.beginPath();
     ctx.roundRect(x + 2, y + 96, w - 4, 21, 10);
     ctx.fill();
     ctx.fillStyle = '#f8f3e8';
-    ctx.font = '600 11px -apple-system, sans-serif';
+    ctx.font = '700 11px "Chalkboard SE", ui-rounded, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`Well ${state.wellWater}/${state.wellMax} [F]`, x + w / 2, y + 110);
     ctx.restore();
   }
 
-  drawAquaticPondShell(ctx, state) {
-    crayonRoundRect(ctx, 20, 358, 204, 232, 26, '#878377', '#42403a', 61, 2.4);
-    crayonRoundRect(ctx, 28, 366, 188, 216, 20, '#3a8896', '#215661', 62, 1.8);
-    ctx.fillStyle = 'rgba(26, 60, 68, 0.92)';
+  drawPondWaterAndKoi(ctx, state) {
+    const grad = ctx.createLinearGradient(0, 366, 0, 582);
+    grad.addColorStop(0, '#449ba9');
+    grad.addColorStop(1, '#296c79');
+    ctx.save();
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.roundRect(56, 350, 132, 20, 10);
+    ctx.roundRect(28, 366, 188, 216, 20);
+    ctx.fill();
+
+    // Animated koi fish swimming gently beneath water
+    for (const [phase, col, spot] of [[0, '#f26a3d', '#fff7eb'], [3.1, '#f4b838', '#e3572c']]) {
+      const kx = 122 + Math.sin(this.time * 0.7 + phase) * 52;
+      const ky = 472 + Math.sin(this.time * 1.4 + phase) * 34;
+      const ang = Math.atan2(Math.cos(this.time * 1.4 + phase) * 34, Math.cos(this.time * 0.7 + phase) * 52);
+      ctx.save();
+      ctx.translate(kx, ky);
+      ctx.rotate(ang);
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = spot;
+      ctx.beginPath();
+      ctx.arc(2, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(-14, -4);
+      ctx.lineTo(-14, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Water pond label pill above rim
+    ctx.fillStyle = 'rgba(26, 60, 68, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(54, 349, 136, 20, 10);
     ctx.fill();
     ctx.fillStyle = '#eafafc';
-    ctx.font = '700 11px -apple-system, sans-serif';
+    ctx.font = '700 11px "Chalkboard SE", ui-rounded, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`Lotus Pond · ${state.pondLevel}%`, 122, 364);
+    ctx.fillText(`Lotus Pond · ${state.pondLevel}%`, 122, 363);
+    ctx.restore();
   }
 
   drawPondSlot(ctx, plot, layout, isSelected, isHovered) {
     const { x, y, w, h } = layout;
     ctx.save();
     if (isSelected || isHovered) {
-      ctx.strokeStyle = isSelected ? '#f4b42c' : 'rgba(255,255,255,0.78)';
+      ctx.strokeStyle = isSelected ? '#f4b42c' : 'rgba(255,255,255,0.82)';
       ctx.lineWidth = isSelected ? 3 : 2;
       ctx.beginPath();
       ctx.roundRect(x - 3, y - 3, w + 6, h + 6, 12);
       ctx.stroke();
     }
-
-    // Subtle concentric water ripples
-    ctx.strokeStyle = 'rgba(182, 238, 245, 0.35)';
+    ctx.strokeStyle = 'rgba(195, 244, 250, 0.36)';
     ctx.lineWidth = 1.4;
-    const pulse = (this.time * 10 + plot.id * 6) % 14;
+    const pulse = (this.time * 9 + plot.id * 6) % 14;
     ctx.beginPath();
     ctx.ellipse(x + w / 2, y + h / 2, 42 + pulse, 18 + pulse * 0.4, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -303,19 +394,26 @@ export class GardenRenderer {
     const { x, y, w, h } = layout;
     ctx.save();
     if (isSelected || isHovered) {
-      ctx.strokeStyle = isSelected ? '#e8a229' : 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = isSelected ? '#e8a229' : 'rgba(255,255,255,0.8)';
       ctx.lineWidth = isSelected ? 3.5 : 2;
       ctx.beginPath();
       ctx.roundRect(x - 5, y - 5, w + 10, h + 10, 14);
       ctx.stroke();
     }
 
-    ctx.fillStyle = 'rgba(24, 34, 22, 0.2)';
+    ctx.fillStyle = 'rgba(24, 34, 22, 0.22)';
     ctx.beginPath();
     ctx.roundRect(x + 4, y + 7, w, h, 10);
     ctx.fill();
 
-    crayonRoundRect(ctx, x, y, w, h, 10, '#91623e', '#4c301c', plot.id + 70, 2.2);
+    crayonRoundRect(ctx, x, y, w, h, 10, '#94643f', '#4a2e1a', plot.id + 70, 2.2);
+    // Corner timber pegs
+    ctx.fillStyle = '#5c3921';
+    for (const [px, py] of [[x + 6, y + 6], [x + w - 6, y + 6], [x + 6, y + h - 6], [x + w - 6, y + h - 6]]) {
+      ctx.beginPath();
+      ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const m = Math.max(0, Math.min(1, plot.moisture / 100));
     const r = Math.round(162 - m * 86);
@@ -323,8 +421,7 @@ export class GardenRenderer {
     const b = Math.round(85 - m * 48);
     crayonRoundRect(ctx, x + 10, y + 10, w - 20, h - 24, 6, `rgb(${r},${g},${b})`, '#4d3523', plot.id + 80, 1.3);
 
-    // Furrowed soil lines
-    ctx.strokeStyle = 'rgba(46, 28, 16, 0.26)';
+    ctx.strokeStyle = 'rgba(46, 28, 16, 0.25)';
     ctx.lineWidth = 1.6;
     for (let row = 0; row < 3; row++) {
       const fy = y + 25 + row * 18;
@@ -335,7 +432,7 @@ export class GardenRenderer {
     }
 
     if (plot.companionBoost) {
-      ctx.strokeStyle = 'rgba(245, 195, 68, 0.8)';
+      ctx.strokeStyle = 'rgba(245, 195, 68, 0.85)';
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 11, y + 11, w - 22, h - 26);
     }
@@ -352,8 +449,7 @@ export class GardenRenderer {
     const { x, y, w, h } = layout;
     const crop = plot.cropId ? CROP_CATALOG[plot.cropId] : null;
 
-    // Status corner chips (Ripe star / Hybrid badge / Pollinated dot / Pest alert)
-    if (stage === 5) {
+    if (stage === 5 && !plot.rotten) {
       ctx.fillStyle = '#f3b029';
       ctx.beginPath();
       ctx.arc(x + w - 20, y + 18, 9.5, 0, Math.PI * 2);
@@ -369,39 +465,37 @@ export class GardenRenderer {
       ctx.roundRect(x + 14, y + 13, 52, 15, 7);
       ctx.fill();
       ctx.fillStyle = '#fff5fe';
-      ctx.font = '700 9px -apple-system, sans-serif';
+      ctx.font = '700 9px "Chalkboard SE", ui-rounded, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('HYBRID', x + 40, y + 23.5);
-    } else if (plot.pollinated && stage >= 2) {
+    } else if (plot.pollinated && stage >= 2 && !plot.rotten) {
       ctx.fillStyle = '#f4b42c';
       ctx.beginPath();
       ctx.arc(x + 22, y + 19, 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Bottom info pill
-    ctx.fillStyle = 'rgba(250, 245, 234, 0.94)';
+    ctx.fillStyle = 'rgba(250, 245, 234, 0.95)';
     ctx.beginPath();
     ctx.roundRect(x + 6, y + h - 15, w - 12, 24, 8);
     ctx.fill();
-    ctx.strokeStyle = '#b9ad92';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#9c8c72';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.fillStyle = '#233329';
-    ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '700 11px "Chalkboard SE", ui-rounded, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     const baseName = crop
       ? `${crop.shortName} ${plot.rotten ? 'Rotten' : stage === 5 ? 'Ripe' : `${Math.floor(plot.growth)}/${crop.nights}`}`
       : isPond
-        ? `Pond P${plot.id - 5} · Empty`
-        : `Bed ${plot.id + 1} · Empty`;
+        ? `Pond P${plot.id - 5}`
+        : `Bed ${plot.id + 1}`;
     ctx.fillText(baseName, x + 13, y + h + 1);
 
-    // Right status indicator: Rotten / Pest / Moisture bar on land
     if (plot.rotten || plot.pest || plot.disease) {
       ctx.fillStyle = plot.rotten ? '#6b4f26' : '#c43e2d';
-      ctx.font = '700 10px -apple-system, sans-serif';
+      ctx.font = '700 10px "Chalkboard SE", ui-rounded, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(plot.rotten ? 'Rotten' : plot.pest ? 'Pest!' : 'Mildew!', x + w - 12, y + h + 1);
     } else if (!isPond) {
@@ -416,11 +510,6 @@ export class GardenRenderer {
       ctx.beginPath();
       ctx.roundRect(bx, by, Math.max(3, 38 * m), 5.5, 3);
       ctx.fill();
-    } else if (plot.bagged) {
-      ctx.fillStyle = '#7d5022';
-      ctx.font = '700 10px -apple-system, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText('Bagged', x + w - 12, y + h + 1);
     }
   }
 
@@ -455,7 +544,6 @@ export class GardenRenderer {
     crayonEllipse(ctx, 0, -24, 19, 5, '#e4c36d', '#6e521b', 103, 1.3);
     crayonRoundRect(ctx, -10, -34, 20, 10, 4, '#d3af54', '#6e521b', 104, 1.3);
 
-    // Held tool
     if (state.activeTool === 'water' || state.gardener.action === 'water') {
       ctx.save();
       ctx.translate(16, 4);
@@ -468,7 +556,7 @@ export class GardenRenderer {
       ctx.lineTo(18, -8);
       ctx.stroke();
       if (state.gardener.action === 'water') {
-        ctx.strokeStyle = 'rgba(116, 206, 246, 0.9)';
+        ctx.strokeStyle = 'rgba(116, 206, 246, 0.92)';
         ctx.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
           ctx.beginPath();
@@ -515,8 +603,7 @@ export class GardenRenderer {
   }
 
   drawBeesAndWeather(ctx, state, season, isTwilight) {
-    // Bees near blooming marigolds & lotus
-    const beeTargets = state.beds.filter((b) => b.cropId && getCropGrowthStage(b) >= 3 && (b.cropId === 'marigold' || b.cropId === 'lotus' || b.cropId === 'strawberry'));
+    const beeTargets = state.beds.filter((b) => b.cropId && getCropGrowthStage(b) >= 3 && ['marigold', 'lotus', 'strawberry'].includes(b.cropId));
     for (let i = 0; i < Math.min(state.beeCount, beeTargets.length + 1); i++) {
       const plot = beeTargets[i % Math.max(1, beeTargets.length)] ?? state.beds[1];
       const layout = BED_LAYOUT[plot.id];
@@ -548,7 +635,7 @@ export class GardenRenderer {
       ctx.strokeStyle = 'rgba(214, 238, 250, 0.56)';
       ctx.lineWidth = 1.6;
       for (let i = 0; i < 64; i++) {
-        const rx = (i * 73 + this.time * 140) % 940;
+        const rx = (i * 73 + this.time * 140) % 980;
         const ry = (i * 97 + this.time * 390) % 620;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
@@ -592,10 +679,36 @@ export class GardenRenderer {
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.fillStyle = pop.color;
-      ctx.font = '700 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.font = '700 11.5px "Chalkboard SE", ui-rounded, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(pop.text, px, py + 2);
       ctx.restore();
     }
+  }
+
+  drawHoverHint(ctx, hoverTarget) {
+    let label = '';
+    let hx = 0;
+    let hy = 0;
+    if (hoverTarget === 'well') { label = 'Refill Can [F]'; hx = WELL_BOX.x + 46; hy = WELL_BOX.y - 10; }
+    else if (hoverTarget === 'stall') { label = 'Sell Basket [M]'; hx = STALL_BOX.x + 78; hy = STALL_BOX.y - 10; }
+    else if (hoverTarget.startsWith('bed:')) {
+      const b = BED_LAYOUT[Number(hoverTarget.slice(4))];
+      if (!b) return;
+      label = b.id >= 6 ? `Pond P${b.id - 5}` : `Bed ${b.id + 1}`;
+      hx = b.x + b.w / 2;
+      hy = b.y - 10;
+    }
+    if (!label) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(34, 51, 40, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(hx - 48, hy - 14, 96, 20, 10);
+    ctx.fill();
+    ctx.fillStyle = '#fff9eb';
+    ctx.font = '700 10.5px "Chalkboard SE", ui-rounded, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, hx, hy);
+    ctx.restore();
   }
 }
