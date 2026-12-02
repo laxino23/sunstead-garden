@@ -12,6 +12,7 @@ import {
   selectTool,
   sellBasketAtMarket,
   sprayPesticideAll,
+  toggleHireFarmhand,
   useActiveToolOnBed,
 } from './simulation.js';
 import { createInitialGardenState, getCropGrowthStage } from './state.js';
@@ -83,6 +84,10 @@ const callbacks = {
   },
   onSpray() {
     if (sprayPesticideAll(state).ok) audio.playSpray();
+    syncUi();
+  },
+  onToggleFarmhand() {
+    if (toggleHireFarmhand(state).ok) audio.playCoinClink();
     syncUi();
   },
   onEnterContest() {

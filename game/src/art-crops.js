@@ -17,6 +17,13 @@ export function drawCropInBed(ctx, plot, stage, x, y, sway = 0) {
     return;
   }
 
+  if (plot.rotten) {
+    drawRottenCrop(ctx);
+    if (plot.pest) drawPestOverlay(ctx, plot.pest);
+    ctx.restore();
+    return;
+  }
+
   const id = plot.cropId;
   if (id === 'radish') drawRadish(ctx, stage, sway);
   else if (id === 'lettuce') drawLettuce(ctx, stage, sway);
@@ -30,6 +37,38 @@ export function drawCropInBed(ctx, plot, stage, x, y, sway = 0) {
   if (plot.bagged) drawPaperBagOverlay(ctx, id);
   if (plot.disease === 'mildew') drawMildewSpeckles(ctx);
   if (plot.pest) drawPestOverlay(ctx, plot.pest);
+  if (plot.chemicalResidue) {
+    ctx.fillStyle = '#c43e2d';
+    ctx.beginPath();
+    ctx.arc(-18, -14, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRottenCrop(ctx) {
+  ctx.save();
+  for (const ang of [-0.9, -0.2, 0.7]) {
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.fillStyle = '#75633e';
+    ctx.strokeStyle = '#3d311a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(-7, -8, -3, -15);
+    ctx.quadraticCurveTo(4, -7, 0, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  crayonEllipse(ctx, 0, -2, 10, 6.5, '#645232', '#332815', 77, 1.2);
+  ctx.fillStyle = '#2d2417';
+  for (const [fx, fy] of [[-10, -18], [9, -20], [2, -23]]) {
+    ctx.beginPath();
+    ctx.arc(fx, fy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

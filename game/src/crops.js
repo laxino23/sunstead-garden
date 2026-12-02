@@ -1,5 +1,20 @@
 export const TOTAL_DAYS = 12;
 
+export const RENT_SCHEDULE = {
+  4: 65,
+  8: 150,
+  12: 260,
+};
+
+export const FARMHAND_DAILY_WAGE = 18;
+
+export function getNextRent(day) {
+  for (const d of [4, 8, 12]) {
+    if (d >= day) return { day: d, amount: RENT_SCHEDULE[d] };
+  }
+  return null;
+}
+
 export const SEASONS = {
   spring: {
     id: 'spring',
@@ -316,11 +331,12 @@ export function getAdjacentBedIds(plotIndex) {
 export function getOrganicMultiplier(organicScore) {
   if (organicScore >= 90) return 1.3;
   if (organicScore >= 70) return 1.1;
-  if (organicScore >= 45) return 0.9;
-  return 0.72;
+  if (organicScore >= 45) return 0.85;
+  return 0.68;
 }
 
-export function getMarketUnitPrice(lot, seasonId, organicScore, marketTrend = {}) {
+export function getMarketUnitPrice(lot, seasonId, organicScore, marketTrend = {}, soldCountThisSeason = 0) {
+  if (lot.rotten) return 3;
   const crop = CROP_CATALOG[lot.cropId];
   if (!crop) return 0;
   let value = crop.baseValue;
@@ -329,6 +345,7 @@ export function getMarketUnitPrice(lot, seasonId, organicScore, marketTrend = {}
   if (lot.bagged) value *= 1.6;
   if (lot.companionBoost) value *= 1.25;
   value *= getOrganicMultiplier(organicScore);
+  if (!crop.isHybrid && soldCountThisSeason >= 3) value *= 0.75;
   const trendKey = crop.isHybrid ? 'hybrid' : crop.habitat === 'pond' ? 'pond' : 'land';
   value *= marketTrend[trendKey] ?? 1;
   return Math.max(4, Math.round(value));

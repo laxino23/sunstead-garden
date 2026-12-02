@@ -7,18 +7,18 @@ export const CANVAS_W = 1280;
 export const CANVAS_H = 720;
 
 export const BED_LAYOUT = [
-  { id: 0, x: 264, y: 312, w: 204, h: 102 },
-  { id: 1, x: 486, y: 312, w: 204, h: 102 },
-  { id: 2, x: 708, y: 312, w: 204, h: 102 },
-  { id: 3, x: 264, y: 454, w: 204, h: 102 },
-  { id: 4, x: 486, y: 454, w: 204, h: 102 },
-  { id: 5, x: 708, y: 454, w: 204, h: 102 },
+  { id: 0, x: 266, y: 312, w: 222, h: 104 },
+  { id: 1, x: 504, y: 312, w: 222, h: 104 },
+  { id: 2, x: 742, y: 312, w: 222, h: 104 },
+  { id: 3, x: 266, y: 456, w: 222, h: 104 },
+  { id: 4, x: 504, y: 456, w: 222, h: 104 },
+  { id: 5, x: 742, y: 456, w: 222, h: 104 },
   { id: 6, x: 34, y: 374, w: 176, h: 90 },
   { id: 7, x: 34, y: 482, w: 176, h: 90 },
 ];
 
 export const WELL_BOX = { x: 48, y: 230, w: 92, h: 106 };
-export const STALL_BOX = { x: 446, y: 158, w: 156, h: 100 };
+export const STALL_BOX = { x: 462, y: 158, w: 156, h: 100 };
 
 export class GardenRenderer {
   constructor(canvas) {
@@ -57,6 +57,7 @@ export class GardenRenderer {
     }
 
     this.drawGardener(ctx, state);
+    if (state.farmhandHired) this.drawFarmhand(ctx, state);
     this.drawBeesAndWeather(ctx, state, season, isTwilight);
     this.drawParticlesAndPopups(ctx, state);
 
@@ -117,14 +118,14 @@ export class GardenRenderer {
     ctx.fillRect(0, 262, CANVAS_W, CANVAS_H - 262);
 
     // Cobblestone terrace behind 6 cedar beds
-    crayonRoundRect(ctx, 244, 286, 688, 304, 22, isTwilight ? '#574e42' : '#ddd1b9', isTwilight ? '#3d352c' : '#8c7d65', 11, 2.2);
+    crayonRoundRect(ctx, 246, 286, 738, 306, 22, isTwilight ? '#574e42' : '#ddd1b9', isTwilight ? '#3d352c' : '#8c7d65', 11, 2.2);
   }
 
   drawBackdrop(ctx, season, state, isTwilight, stallHovered) {
     // Hand-drawn wooden fence
     ctx.fillStyle = isTwilight ? '#6d5846' : '#c6ae8b';
-    ctx.fillRect(0, 246, 955, 7);
-    for (let x = 18; x < 945; x += 26) {
+    ctx.fillRect(0, 246, 1000, 7);
+    for (let x = 18; x < 995; x += 26) {
       crayonPolygon(
         ctx,
         [[x, 264], [x, 234], [x + 6, 226], [x + 12, 234], [x + 12, 264]],
@@ -390,15 +391,19 @@ export class GardenRenderer {
     ctx.fillStyle = '#233329';
     ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'left';
-    const baseName = crop ? `${crop.shortName} ${stage === 5 ? 'Ripe' : `${Math.floor(plot.growth)}/${crop.nights}`}` : isPond ? `Pond P${plot.id - 5} · Empty` : `Bed ${plot.id + 1} · Empty`;
+    const baseName = crop
+      ? `${crop.shortName} ${plot.rotten ? 'Rotten' : stage === 5 ? 'Ripe' : `${Math.floor(plot.growth)}/${crop.nights}`}`
+      : isPond
+        ? `Pond P${plot.id - 5} · Empty`
+        : `Bed ${plot.id + 1} · Empty`;
     ctx.fillText(baseName, x + 13, y + h + 1);
 
-    // Right status indicator: Moisture bar on land, Bag/Pest tag
-    if (plot.pest || plot.disease) {
-      ctx.fillStyle = '#c43e2d';
+    // Right status indicator: Rotten / Pest / Moisture bar on land
+    if (plot.rotten || plot.pest || plot.disease) {
+      ctx.fillStyle = plot.rotten ? '#6b4f26' : '#c43e2d';
       ctx.font = '700 10px -apple-system, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(plot.pest ? 'Pest!' : 'Mildew!', x + w - 12, y + h + 1);
+      ctx.fillText(plot.rotten ? 'Rotten' : plot.pest ? 'Pest!' : 'Mildew!', x + w - 12, y + h + 1);
     } else if (!isPond) {
       const m = Math.max(0, Math.min(1, plot.moisture / 100));
       const bx = x + w - 52;
@@ -487,6 +492,25 @@ export class GardenRenderer {
     } else if (state.activeTool === 'harvest') {
       crayonRoundRect(ctx, 10, 2, 15, 11, 3, '#b98749', '#63431c', 106, 1.3);
     }
+    ctx.restore();
+  }
+
+  drawFarmhand(ctx, state) {
+    const fx = 176;
+    const fy = 286 + Math.sin(this.time * 2.5 + 1) * 1.4;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(0, 28, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4e3927';
+    ctx.fillRect(-7, 15, 5.5, 11);
+    ctx.fillRect(2, 15, 5.5, 11);
+    crayonRoundRect(ctx, -10, -5, 20, 23, 5, '#4c6d8a', '#243647', 111, 1.3);
+    crayonEllipse(ctx, 0, -14, 9, 9, '#f0c49e', '#4f3723', 112, 1.2);
+    crayonEllipse(ctx, 0, -21, 15, 4.5, '#d6c298', '#6e521b', 113, 1.2);
+    crayonRoundRect(ctx, -8, -29, 16, 8, 3, '#c4ae82', '#6e521b', 114, 1.2);
     ctx.restore();
   }
 

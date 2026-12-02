@@ -44,6 +44,7 @@ export function bindGardenControls(canvas, handlers) {
     else if (key === 't') handlers.onSelectTool('tend');
     else if (key === 'h') handlers.onSelectTool('harvest');
     else if (key === 'x') handlers.onSpray();
+    else if (key === 'l') handlers.onToggleFarmhand();
     else if (key === 'j') handlers.onEnterContest();
     else if (key === 'm') handlers.onSell();
     else if (key === 'f') handlers.onRefill();

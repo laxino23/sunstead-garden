@@ -1,7 +1,9 @@
 import {
   CROP_CATALOG,
   DISEASE_CATALOG,
+  FARMHAND_DAILY_WAGE,
   PEST_CATALOG,
+  RENT_SCHEDULE,
   SEASON_CONTRACTS,
   TOTAL_DAYS,
   getDaySchedule,
@@ -11,6 +13,7 @@ import {
 import {
   computeProduceTraits,
   getContestForDay,
+  getContestsForDay,
   scoreLotForContest,
 } from './contests.js';
 import {
@@ -78,6 +81,10 @@ export function plantSeedInBed(state, plotId, cropId) {
   plot.growth = 0;
   plot.pollinated = crop.pollination === 'self' ? 'self' : false;
   plot.bagged = false;
+  plot.rotten = false;
+  plot.chemicalResidue = false;
+  plot.pestAge = 0;
+  plot.diseaseAge = 0;
   state.gardener.action = 'plant';
   state.gardener.actionTimer = 0.8;
   refreshCompanionAuras(state);
@@ -211,15 +218,24 @@ export function tendWeedsAndPests(state, plotId) {
 
   const fixed = [];
   if (plot.weeds > 0) { fixed.push(`${plot.weeds} weed(s)`); plot.weeds = 0; }
-  if (plot.pest) { fixed.push(PEST_CATALOG[plot.pest].name); plot.pest = null; }
-  if (plot.disease) { fixed.push(DISEASE_CATALOG[plot.disease].name); plot.disease = null; }
+  if (plot.pest) { fixed.push(PEST_CATALOG[plot.pest].name); plot.pest = null; plot.pestAge = 0; }
+  if (plot.disease) { fixed.push(DISEASE_CATALOG[plot.disease].name); plot.disease = null; plot.diseaseAge = 0; }
   state.organicScore = Math.min(100, state.organicScore + 4);
   state.gardener.action = 'tend';
   state.gardener.actionTimer = 0.8;
   spawnParticles(state, plotId, 'soil', 10);
-  spawnPopup(state, plotId, 'Organic Tend +4%', '#3a7a42');
-  state.notice = `Hand-cleared ${fixed.join(' & ')} in ${plotLabel(plot)}! Organic rating ${state.organicScore}%.`;
+  spawnPopup(state, plotId, 'Organic +4%', '#3a7a42');
+  state.notice = `Hand-cleared ${fixed.join(' & ')} (${state.organicScore}% Organic).`;
   return { ok: true };
+}
+
+export function toggleHireFarmhand(state) {
+  if (state.phase !== 'playing') return { ok: false };
+  state.farmhandHired = !state.farmhandHired;
+  state.notice = state.farmhandHired
+    ? `Hired Organic Farmhand (${FARMHAND_DAILY_WAGE}g/day): waters & tends daily!`
+    : 'Dismissed Farmhand.';
+  return { ok: true, hired: state.farmhandHired };
 }
 
 export function sprayPesticideAll(state) {
@@ -228,17 +244,18 @@ export function sprayPesticideAll(state) {
     state.notice = 'Need 6g to spray chemical pesticide.';
     return { ok: false };
   }
-  let cleared = 0;
   for (const plot of state.beds) {
-    if (plot.pest || plot.disease) cleared++;
     plot.pest = null;
+    plot.pestAge = 0;
     plot.disease = null;
+    plot.diseaseAge = 0;
+    if (plot.cropId && !plot.bagged) plot.chemicalResidue = true;
   }
   state.gold -= 6;
   state.pesticideUses += 1;
-  state.organicScore = Math.max(15, state.organicScore - 18);
+  state.organicScore = Math.max(15, state.organicScore - 20);
   state.beeCount = Math.max(0, state.beeCount - 1);
-  state.notice = `Sprayed chemical pesticide (${cleared} plots cleared). Warning: Organic dropped to ${state.organicScore}% & 1 bee left!`;
+  state.notice = `Sprayed chemical! Organic ${state.organicScore}% (-1 bee, residue risk!).`;
   return { ok: true };
 }
 
@@ -287,100 +304,128 @@ export function harvestGardenBed(state, plotId) {
     pollinated: plot.pollinated,
     bagged: plot.bagged,
     companionBoost: plot.companionBoost,
+    rotten: plot.rotten,
+    chemicalResidue: plot.chemicalResidue,
     traits,
   };
-  const est = getMarketUnitPrice(lot, state.seasonId, state.organicScore, state.marketTrend);
+  const soldCount = state.soldThisSeason[plot.cropId] ?? 0;
+  const est = getMarketUnitPrice(lot, state.seasonId, state.organicScore, state.marketTrend, soldCount);
   state.harvested[plot.cropId] = (state.harvested[plot.cropId] ?? 0) + 1;
   if (plot.bagged) state.baggedHarvests += 1;
   state.basketLots.push(lot);
-  state.stallDisplay.push({ cropId: plot.cropId, accent: crop.accent, bagged: plot.bagged });
+  state.stallDisplay.push({ cropId: plot.cropId, accent: lot.rotten ? '#756648' : crop.accent, bagged: plot.bagged });
 
   plot.cropId = null;
   plot.growth = 0;
   plot.pollinated = false;
   plot.bagged = false;
+  plot.rotten = false;
+  plot.chemicalResidue = false;
   plot.pest = null;
+  plot.pestAge = 0;
   plot.disease = null;
+  plot.diseaseAge = 0;
   state.gardener.action = 'harvest';
   state.gardener.actionTimer = 0.85;
   refreshCompanionAuras(state);
-  spawnParticles(state, plotId, 'gold', 12);
-  spawnPopup(state, plotId, `+1 ${crop.shortName} (~${est}g)`, '#a85a14');
+  spawnParticles(state, plotId, lot.rotten ? 'soil' : 'gold', 12);
+  spawnPopup(state, plotId, lot.rotten ? `Rotten ${crop.shortName} (3g)` : `+1 ${crop.shortName} (~${est}g)`, lot.rotten ? '#70583a' : '#a85a14');
   const contractBonus = evaluateContracts(state);
   if (contractBonus === 0) {
-    state.notice = `Picked ${crop.name} into Basket (~${est}g at Stall). Press [M] to sell at market!`;
+    state.notice = lot.rotten
+      ? `Picked rotten ${crop.shortName} (only 3g at stall, or save for Worst-Tasting Fair!).`
+      : `Picked ${crop.shortName} (~${est}g). Sell at Market [M]!`;
   }
   return { ok: true, est };
 }
 
 export function getBasketTotalValue(state) {
-  return state.basketLots.reduce(
-    (sum, lot) => sum + getMarketUnitPrice(lot, state.seasonId, state.organicScore, state.marketTrend),
-    0
-  );
+  const tempCounts = { ...state.soldThisSeason };
+  return state.basketLots.reduce((sum, lot) => {
+    const c = tempCounts[lot.cropId] ?? 0;
+    tempCounts[lot.cropId] = c + 1;
+    return sum + getMarketUnitPrice(lot, state.seasonId, state.organicScore, state.marketTrend, c);
+  }, 0);
 }
 
 export function sellBasketAtMarket(state) {
   if (state.basketLots.length === 0) {
-    state.notice = 'Harvest Basket is empty — pick ripe crops first!';
+    state.notice = 'Basket is empty — pick ripe crops first!';
     return { ok: false, earned: 0 };
   }
   const earned = getBasketTotalValue(state);
   const count = state.basketLots.length;
+  const hasResidue = state.basketLots.some((l) => l.chemicalResidue) || state.organicScore < 65;
+  for (const lot of state.basketLots) {
+    state.soldThisSeason[lot.cropId] = (state.soldThisSeason[lot.cropId] ?? 0) + 1;
+  }
   state.gold += earned;
   state.totalRevenue += earned;
   state.basketLots = [];
-  state.notice = `Sold ${count} item(s) at the Farmers' Market Stall for +${earned}g (${state.organicScore}% Organic)!`;
-  return { ok: true, earned, count };
+
+  if (hasResidue) {
+    const fine = Math.min(state.gold, 50);
+    state.gold -= fine;
+    state.fineCount += 1;
+    state.totalFinesPaid += fine;
+    state.notice = `Sold ${count} (+${earned}g), BUT Customer fell ill from residue: -${fine}g fine!`;
+    return { ok: true, earned, count, fine };
+  }
+
+  state.notice = `Sold ${count} item(s) at Stall for +${earned}g (${state.organicScore}% Organic)!`;
+  return { ok: true, earned, count, fine: 0 };
 }
 
 export function enterVillageContest(state) {
   if (state.phase !== 'playing') return { ok: false };
-  const contest = getContestForDay(state.day);
-  if (!contest) {
-    state.notice = 'No Village Fair today — Fairs run every 3 days (Day 3, 6, 9, 12).';
-    return { ok: false };
-  }
-  if (state.enteredContests.includes(contest.id)) {
-    state.notice = `Already judged in today's ${contest.title}!`;
+  const contests = getContestsForDay(state.day).filter((c) => !state.enteredContests.includes(c.id));
+  if (contests.length === 0) {
+    state.notice = getContestForDay(state.day)
+      ? 'Already judged in today\'s Village Fair!'
+      : 'No Fair today — Fairs run every 6 days (Day 6 & Day 12).';
     return { ok: false };
   }
   if (state.basketLots.length === 0) {
-    state.notice = `Harvest a crop into your Basket first to enter ${contest.title}!`;
+    state.notice = `Harvest a crop into your Basket first to enter ${contests[0].title}!`;
     return { ok: false };
   }
 
-  let bestIdx = -1;
-  let bestEval = null;
-  state.basketLots.forEach((lot, idx) => {
-    const res = scoreLotForContest(lot, contest);
-    if (res.eligible && (!bestEval || res.score > bestEval.score)) {
-      bestIdx = idx;
-      bestEval = res;
+  let enteredAny = null;
+  for (const contest of contests) {
+    let bestIdx = -1;
+    let bestEval = null;
+    state.basketLots.forEach((lot, idx) => {
+      const res = scoreLotForContest(lot, contest);
+      if (res.eligible && (!bestEval || res.score > bestEval.score)) {
+        bestIdx = idx;
+        bestEval = res;
+      }
+    });
+    if (bestIdx !== -1) {
+      const [entry] = state.basketLots.splice(bestIdx, 1);
+      const cropName = CROP_CATALOG[entry.cropId].shortName;
+      state.enteredContests.push(contest.id);
+      state.wonRibbons.push({
+        contestId: contest.id,
+        shortLabel: contest.shortLabel,
+        glyph: contest.glyph,
+        color: contest.color,
+        cropName,
+        detail: bestEval.summary,
+        prize: contest.prize,
+      });
+      state.gold += contest.prize;
+      state.totalRevenue += contest.prize;
+      enteredAny = { ok: true, contest, prize: contest.prize, detail: bestEval.summary, cropName };
     }
-  });
-
-  if (bestIdx === -1) {
-    state.notice = `No crop in Basket qualifies for ${contest.title} (${contest.hint})`;
-    return { ok: false };
   }
 
-  const [entry] = state.basketLots.splice(bestIdx, 1);
-  const cropName = CROP_CATALOG[entry.cropId].shortName;
-  state.enteredContests.push(contest.id);
-  state.wonRibbons.push({
-    contestId: contest.id,
-    shortLabel: contest.shortLabel,
-    glyph: contest.glyph,
-    color: contest.color,
-    cropName,
-    detail: bestEval.summary,
-    prize: contest.prize,
-  });
-  state.gold += contest.prize;
-  state.totalRevenue += contest.prize;
-  state.notice = `${contest.glyph} Won ${contest.title} (+${contest.prize}g)! ${cropName}: ${bestEval.summary}`;
-  return { ok: true, contest, prize: contest.prize, detail: bestEval.summary };
+  if (!enteredAny) {
+    state.notice = `No crop qualifies for ${contests[0].title} (${contests[0].hint})`;
+    return { ok: false };
+  }
+  state.notice = `${enteredAny.contest.glyph} Won ${enteredAny.contest.shortLabel} (+${enteredAny.prize}g)! ${enteredAny.cropName}: ${enteredAny.detail}`;
+  return enteredAny;
 }
 
 export function refillWateringCan(state) {
@@ -452,6 +497,7 @@ export function advanceNightAndGrow(state) {
   const today = getDaySchedule(state.day);
   let grown = 0;
   let beePollinated = 0;
+  let rotted = 0;
 
   state.pondLevel = Math.max(25, Math.min(100, state.pondLevel + today.weather.pondDelta));
 
@@ -480,28 +526,60 @@ export function advanceNightAndGrow(state) {
 
     if (plot.habitat === 'land') {
       plot.moisture = Math.max(10, plot.moisture - today.weather.evap - plot.weeds * 6);
+      if (plot.pest) plot.pestAge += 1;
+      if (plot.disease) plot.diseaseAge += 1;
+      if (plot.cropId && !plot.bagged && !plot.rotten && (plot.pestAge >= 2 || plot.diseaseAge >= 2)) {
+        plot.rotten = true;
+        rotted++;
+      }
       if (plot.weeds < 2 && state.rng() < 0.18) plot.weeds += 1;
       if (plot.cropId && !plot.bagged && !plot.pest) {
         const crop = CROP_CATALOG[plot.cropId];
-        if (crop.pest && state.rng() < 0.2) plot.pest = crop.pest;
+        if (crop.pest && state.rng() < 0.22) { plot.pest = crop.pest; plot.pestAge = 0; }
       }
       if (plot.cropId && !plot.bagged && !plot.disease && state.rng() < today.weather.mildewRisk) {
         plot.disease = 'mildew';
+        plot.diseaseAge = 0;
       }
     }
   }
 
   refreshCompanionAuras(state);
-  if (getContestForDay(state.day) && !state.enteredContests.includes(getContestForDay(state.day).id) && state.basketLots.length > 0) {
+  if (getContestsForDay(state.day).length > 0 && state.basketLots.length > 0) {
     enterVillageContest(state);
   }
   state.particles = [];
   state.popups = [];
 
+  // Inspector runoff fine if chemical pesticide overused
+  let runoffFine = 0;
+  if (state.pesticideUses >= 2 && state.organicScore < 60 && state.rng() < 0.45) {
+    runoffFine = Math.min(state.gold, 40);
+    state.gold -= runoffFine;
+    state.fineCount += 1;
+    state.totalFinesPaid += runoffFine;
+  }
+
+  // Seasonal Rent Collection on Days 4, 8, 12
+  const rentDue = RENT_SCHEDULE[state.day] ?? 0;
+  if (rentDue > 0) {
+    if (state.gold < rentDue && state.basketLots.length > 0) {
+      sellBasketAtMarket(state);
+    }
+    if (state.gold < rentDue) {
+      state.phase = 'bankrupt';
+      state.bankruptReason = `Missed Day ${state.day} Rent (${rentDue}g due, had ${state.gold}g)`;
+      state.notice = `Farm Foreclosed! ${state.bankruptReason}.`;
+      return { ok: true, bankrupt: true };
+    }
+    state.gold -= rentDue;
+    state.totalRentPaid += rentDue;
+  }
+
   if (state.day >= TOTAL_DAYS) {
     sellBasketAtMarket(state);
     state.phase = 'finished';
-    state.notice = `Harvest Festival complete! Total earnings: ${state.totalRevenue}g · Organic ${state.organicScore}% · Hybrids ${state.hybridsBred}.`;
+    state.notice = `Harvest Festival complete! Revenue ${state.totalRevenue}g · Rent ${state.totalRentPaid}g.`;
     return { ok: true, finished: true };
   }
 
@@ -509,6 +587,7 @@ export function advanceNightAndGrow(state) {
   const next = getDaySchedule(state.day);
   state.seasonId = next.season.id;
   state.weatherId = next.weather.id;
+  if (next.seasonDay === 1) state.soldThisSeason = {};
   state.wellWater = Math.min(state.wellMax, state.wellWater + next.weather.wellGain + 2);
   state.marketTrend = rollMarketTrend(state.rng);
   if (next.weather.rainMoisture > 0) {
@@ -516,7 +595,35 @@ export function advanceNightAndGrow(state) {
       if (p.habitat === 'land') p.moisture = Math.min(100, p.moisture + next.weather.rainMoisture);
     }
   }
-  state.notice = `${next.season.name} Day ${next.seasonDay} (${next.weather.label}): ${grown} bed(s) grew${beePollinated ? `, bees pollinated ${beePollinated}` : ''}.`;
+
+  // Organic Farmhand morning chores & daily wage
+  let helperNote = '';
+  if (state.farmhandHired) {
+    if (state.gold >= FARMHAND_DAILY_WAGE) {
+      state.gold -= FARMHAND_DAILY_WAGE;
+      state.totalWagesPaid += FARMHAND_DAILY_WAGE;
+      let watered = 0;
+      let tended = 0;
+      for (const p of state.beds) {
+        if (p.habitat === 'land' && p.cropId && p.moisture < 55 && watered < 3) {
+          p.moisture = Math.min(100, p.moisture + 45);
+          watered++;
+        }
+        if ((p.weeds > 0 || p.pest || p.disease) && tended < 2) {
+          p.weeds = 0;
+          p.pest = null; p.pestAge = 0;
+          p.disease = null; p.diseaseAge = 0;
+          tended++;
+        }
+      }
+      helperNote = ` · Helper watered ${watered}, tended ${tended}`;
+    } else {
+      state.farmhandHired = false;
+      helperNote = ' · Helper left (low gold)';
+    }
+  }
+
+  state.notice = `${next.season.name} D${next.seasonDay} (${next.weather.label}): ${grown} grew${beePollinated ? `, ${beePollinated} bee-pollinated` : ''}${rotted ? `, ${rotted} rotted` : ''}${runoffFine ? `, -${runoffFine}g fine` : ''}${rentDue ? `, -${rentDue}g rent` : ''}${helperNote}.`;
   return { ok: true, finished: false };
 }
 
@@ -524,7 +631,6 @@ export function buildShowcaseState(sceneName) {
   const s = createInitialGardenState(77);
   s.showMode = true;
 
-  // Day 1: plant land & aquatic pond crops
   plantSeedInBed(s, 0, 'tomato');
   plantSeedInBed(s, 1, 'marigold');
   plantSeedInBed(s, 2, 'pumpkin');
@@ -536,35 +642,32 @@ export function buildShowcaseState(sceneName) {
   for (let i = 0; i < 6; i++) waterGardenBed(s, i);
   advanceNightAndGrow(s);
 
-  // Day 2: refill, water, tend weeds
   refillWateringCan(s);
   for (let i = 0; i < 6; i++) waterGardenBed(s, i);
   advanceNightAndGrow(s);
 
-  // Day 3: harvest radish & watercress, enter Sweetest Fair, pollinate marigold, bag tomato
+  // Day 3: harvest radish & watercress, hire Farmhand, bag tomato
   refillWateringCan(s);
   harvestGardenBed(s, 3);
   harvestGardenBed(s, 6);
-  enterVillageContest(s);
   sellBasketAtMarket(s);
   buyMarketItem(s, 'radish');
   buyMarketItem(s, 'watercress');
   plantSeedInBed(s, 3, 'radish');
   plantSeedInBed(s, 6, 'watercress');
-  pollinatePlot(s, 1); // load marigold pollen
-  bagFruitInPlot(s, 0); // visibly show kraft paper bag on tomato trellis!
+  pollinatePlot(s, 1);
+  bagFruitInPlot(s, 0);
+  toggleHireFarmhand(s);
   advanceNightAndGrow(s);
 
   if (sceneName === 'spring') {
     for (const plot of s.beds) {
-      plot.pest = null;
-      plot.disease = null;
-      plot.weeds = 0;
+      plot.pest = null; plot.disease = null; plot.weeds = 0; plot.rotten = false;
     }
-    s.beds[0].growth = 3.2; // show fruiting tomato with kraft paper bag
+    s.beds[0].growth = 3.2;
     s.beds[0].bagged = true;
     s.beds[4].weeds = 1;
-    s.beds[4].pest = 'looper'; // show cabbage looper on lettuce cleanly on 1 bed
+    s.beds[4].pest = 'looper';
     waterGardenBed(s, 2);
     s.gardener.bedId = 2;
     s.gardener.action = 'water';
@@ -573,16 +676,56 @@ export function buildShowcaseState(sceneName) {
     s.activeTool = 'water';
     s.particles = [];
     s.popups = [{ bedId: 2, text: '+54% Moisture', color: '#2472a4', life: 1.5, maxLife: 1.8 }];
-    s.notice = 'Spring Day 4: Crayon lotus pond, bagged tomatoes, bees on marigolds & Sweetest Fair ribbon won!';
+    s.notice = 'Spring D4: Hired Farmhand, Lotus Pond, bagged Tomato & 65g rent tonight!';
     return s;
   }
 
-  // Summer Day 5..7
-  for (let d = 4; d <= 6; d++) {
+  // Summer Day 5..6 (Day 6 is Summer Best-Of Fair!)
+  for (let d = 4; d <= 5; d++) {
     refillWateringCan(s);
     for (let i = 0; i < 8; i++) {
       tendWeedsAndPests(s, i);
       if (getCropGrowthStage(s.beds[i]) === 5) {
+        harvestGardenBed(s, i);
+        const pick = ['tomato', 'marigold', 'pumpkin', 'radish', 'lettuce', 'strawberry', 'watercress', 'lotus'][i];
+        buyMarketItem(s, pick);
+        plantSeedInBed(s, i, pick);
+      }
+      if (s.canCharges > 0 && i < 6) waterGardenBed(s, i);
+    }
+    sellBasketAtMarket(s);
+    advanceNightAndGrow(s);
+  }
+
+  pollinatePlot(s, 1);
+  pollinatePlot(s, 0);
+  if (sceneName === 'summer') {
+    for (const p of s.beds) { p.pest = null; p.disease = null; p.rotten = false; }
+    s.beds[0].growth = 4;
+    s.beds[5].growth = 4;
+    buyMarketItem(s, 'paper-bags');
+    bagFruitInPlot(s, 0);
+    bagFruitInPlot(s, 5);
+    harvestGardenBed(s, 5);
+    enterVillageContest(s);
+    s.beds[2].pest = 'beetle';
+    s.gardener.bedId = 7;
+    s.gardener.action = 'pollinate';
+    s.gardener.actionTimer = 0.7;
+    s.selectedBed = 7;
+    s.activeTool = 'pollinate';
+    s.particles = [];
+    s.popups = [{ bedId: 0, text: '★ Bred Sunburst!', color: '#9e5316', life: 1.5, maxLife: 1.8 }];
+    s.notice = 'Summer D6 Fair: Won Best-Of (+80g) & bred bagged Sunburst Heirloom!';
+    return s;
+  }
+
+  // Autumn Day 6..10
+  for (let d = 6; d <= 9; d++) {
+    refillWateringCan(s);
+    for (let i = 0; i < 8; i++) {
+      tendWeedsAndPests(s, i);
+      if (getCropGrowthStage(s.beds[i]) === 5 && !(d === 9 && (i === 0 || i === 2 || i === 7))) {
         harvestGardenBed(s, i);
         const pick = ['tomato', 'marigold', 'pumpkin', 'radish', 'lettuce', 'strawberry', 'watercress', 'lotus'][i];
         buyMarketItem(s, pick);
@@ -595,78 +738,44 @@ export function buildShowcaseState(sceneName) {
     advanceNightAndGrow(s);
   }
 
-  // Breed Sunburst Heirloom in Summer!
-  pollinatePlot(s, 1);
-  pollinatePlot(s, 0);
-  if (sceneName === 'summer') {
-    s.beds[0].growth = 4; // ripe golden-crimson Sunburst Heirloom with paper bag!
-    s.beds[5].growth = 4;
-    buyMarketItem(s, 'paper-bags');
-    bagFruitInPlot(s, 0);
-    bagFruitInPlot(s, 5);
-    s.beds[2].pest = 'beetle';
-    s.beds[2].disease = null;
-    s.beds[4].pest = null;
-    s.beds[4].disease = null;
-    s.gardener.bedId = 7;
-    s.gardener.action = 'pollinate';
-    s.gardener.actionTimer = 0.7;
-    s.selectedBed = 7;
-    s.activeTool = 'pollinate';
-    s.particles = [];
-    s.popups = [{ bedId: 0, text: '★ Bred Sunburst!', color: '#9e5316', life: 1.5, maxLife: 1.8 }];
-    s.notice = 'Summer Day 7 (Shower): Sacred Lotus blooms while Sunburst Heirloom hybrid tomatoes ripen under paper bags!';
-    return s;
-  }
-
-  // Autumn Day 8..10: on Day 9 let a bug-bitten lettuce win Worst-Tasting Crop Fair!
-  for (let d = 7; d <= 9; d++) {
-    refillWateringCan(s);
-    for (let i = 0; i < 8; i++) {
-      if (d !== 9) tendWeedsAndPests(s, i);
-      if (d === 9 && i === 4) {
-        s.beds[4].cropId = 'lettuce';
-        s.beds[4].growth = 3;
-        s.beds[4].pest = 'looper';
-        s.beds[4].weeds = 2;
-      }
-      if (getCropGrowthStage(s.beds[i]) === 5 && !(d === 9 && (i === 0 || i === 2 || i === 7))) {
-        harvestGardenBed(s, i);
-        const pick = ['tomato', 'marigold', 'pumpkin', 'radish', 'lettuce', 'strawberry', 'watercress', 'lotus'][i];
-        buyMarketItem(s, pick);
-        plantSeedInBed(s, i, pick);
-      }
-      if (s.canCharges > 0 && i < 6) waterGardenBed(s, i);
-    }
-    if (d === 9) enterVillageContest(s);
-    sellBasketAtMarket(s);
-    advanceNightAndGrow(s);
-  }
-
-  pollinatePlot(s, 7); // lotus pollen
-  pollinatePlot(s, 2); // breed Frostmoon Pumpkin!
+  pollinatePlot(s, 7);
+  pollinatePlot(s, 2);
   s.beds[2].growth = 5;
   s.beds[2].bagged = true;
   if (sceneName === 'autumn') {
-    for (const p of s.beds) { p.pest = null; p.disease = null; }
+    for (const p of s.beds) { p.pest = null; p.disease = null; p.rotten = false; }
     s.beds[0].growth = 4;
     harvestGardenBed(s, 0);
+    // Keep 1 rotten wilted lettuce in Bed 5 for Day 12 Worst-Tasting Fair!
+    s.beds[4].cropId = 'lettuce';
+    s.beds[4].growth = 3;
+    s.beds[4].rotten = true;
+    s.beds[4].pest = 'looper';
     s.gardener.bedId = 2;
     s.gardener.action = 'harvest';
     s.gardener.actionTimer = 0.8;
     s.selectedBed = 2;
     s.activeTool = 'harvest';
     s.particles = [];
-    s.popups = [{ bedId: 2, text: '★ Frostmoon Ready!', color: '#2b7d6e', life: 1.5, maxLife: 1.8 }];
-    s.notice = 'Autumn Day 10: Won Worst-Tasting Fair (+85g) with bug-bitten Lettuce & bred Frostmoon Pumpkin!';
+    s.popups = [
+      { bedId: 2, text: '★ Frostmoon Ready!', color: '#2b7d6e', life: 1.5, maxLife: 1.8 },
+      { bedId: 4, text: 'Rotten → D12 Fair!', color: '#7e57c2', life: 1.5, maxLife: 1.8 },
+    ];
+    s.notice = 'Autumn D10: Frostmoon Pumpkin ready + rotten Lettuce saved for Worst-Taste Fair!';
     return s;
   }
 
-  // Day 10..12 Finale
+  // Day 10..12 Finale (win Giant Gourd + Worst-Tasting double fair!)
   for (let d = 10; d <= 12; d++) {
     refillWateringCan(s);
     for (let i = 0; i < 8; i++) {
-      tendWeedsAndPests(s, i);
+      if (d !== 12) tendWeedsAndPests(s, i);
+      if (d === 12 && i === 4) {
+        s.beds[4].cropId = 'lettuce';
+        s.beds[4].growth = 3;
+        s.beds[4].rotten = true;
+        s.beds[4].pest = 'looper';
+      }
       if (getCropGrowthStage(s.beds[i]) === 5) {
         harvestGardenBed(s, i);
         if (d < 12) {
