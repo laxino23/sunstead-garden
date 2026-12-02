@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sunstead Garden</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <canvas id="garden-canvas" width="1280" height="720"></canvas>
+
+      <header class="top-bar">
+        <div class="brand-title">
+          <strong>SUNSTEAD GARDEN</strong>
+          <span>Three-Season Botanical Almanac</span>
+        </div>
+        <div id="calendar-ribbon" class="calendar-ribbon"></div>
+        <div id="top-stats" class="top-stats"></div>
+      </header>
+
+      <aside id="side-dock" class="side-dock"></aside>
+      <footer id="notice-bar" class="notice-bar"></footer>
+      <div id="finale-modal" class="modal-backdrop hidden"></div>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
