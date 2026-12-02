@@ -3,8 +3,17 @@ import { crayonEllipse } from './crayon.js';
 export function drawCropInBed(ctx, plot, stage, x, y, sway = 0) {
   if (!plot.cropId || stage <= 0) return;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(1.22, 1.22);
+  ctx.translate(x, y - 4);
+  const scale = plot.habitat === 'pond' ? 1.32 : plot.cropId.includes('tomato') ? 1.26 : 1.4;
+  ctx.scale(scale, scale);
+
+  const isHybrid = plot.cropId === 'sunburst_tomato' || plot.cropId === 'frostmoon_pumpkin' || plot.cropId === 'ruby_dewberry';
+  if ((stage === 5 || isHybrid) && !plot.rotten) {
+    ctx.fillStyle = isHybrid ? 'rgba(218, 152, 245, 0.24)' : 'rgba(255, 224, 120, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 27, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Soft botanical ground shadow
   ctx.fillStyle = plot.habitat === 'pond' ? 'rgba(18, 56, 62, 0.24)' : 'rgba(34, 21, 10, 0.24)';
@@ -32,15 +41,13 @@ export function drawCropInBed(ctx, plot, stage, x, y, sway = 0) {
 
   const id = plot.cropId;
   if (id === 'radish') drawRadish(ctx, stage, sway);
-  else if (id === 'lettuce') drawLettuce(ctx, stage, sway);
   else if (id === 'marigold') drawMarigold(ctx, stage, sway);
-  else if (id === 'strawberry' || id === 'ruby_dewberry') drawBerry(ctx, stage, sway, id === 'ruby_dewberry');
+  else if (id === 'ruby_dewberry') drawBerry(ctx, stage, sway, true);
   else if (id === 'tomato' || id === 'sunburst_tomato') drawTomato(ctx, stage, sway, id === 'sunburst_tomato');
   else if (id === 'pumpkin' || id === 'frostmoon_pumpkin') drawPumpkin(ctx, stage, sway, id === 'frostmoon_pumpkin');
   else if (id === 'watercress') drawWatercress(ctx, stage, sway);
   else if (id === 'lotus') drawLotus(ctx, stage, sway);
 
-  if (plot.bagged) drawPaperBagOverlay(ctx, id);
   if (plot.disease === 'mildew') drawMildewSpeckles(ctx);
   if (plot.pest) drawPestOverlay(ctx, plot.pest);
   if (plot.chemicalResidue) {

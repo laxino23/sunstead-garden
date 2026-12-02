@@ -5,13 +5,14 @@ import { GardenRenderer } from './renderer.js';
 import {
   advanceNightAndGrow,
   buildShowcaseState,
-  buyMarketItem,
   enterVillageContest,
   harvestGardenBed,
-  refillWateringCan,
+  pollinatePlot,
+  pumpWellToPond,
   selectTool,
   sellBasketAtMarket,
   sprayPesticideAll,
+  tendWeedsAndPests,
   toggleHireFarmhand,
   useActiveToolOnBed,
 } from './simulation.js';
@@ -32,29 +33,47 @@ function syncUi() {
 }
 
 function actOnBed(plotId) {
+  if (state.fairResult || state.helpOpen) return;
   const plot = state.beds[plotId];
-  if (plot && plot.cropId && getCropGrowthStage(plot) === 5 && state.activeTool === 'water') {
-    const res = harvestGardenBed(state, plotId);
-    if (res.ok) {
-      audio.playHarvestChime();
+  if (!plot) return;
+
+  if (state.activeTool === 'water') {
+    if (plot.cropId && (getCropGrowthStage(plot) === 5 || plot.rotten)) {
+      if (harvestGardenBed(state, plotId).ok) audio.playHarvestChime();
       syncUi();
       return;
     }
+    if (plot.pest || plot.disease || plot.weeds > 0) {
+      if (tendWeedsAndPests(state, plotId).ok) audio.playTendPluck();
+      syncUi();
+      return;
+    }
+  } else if (state.activeTool.startsWith('seed:') && plot.cropId && (getCropGrowthStage(plot) === 5 || plot.rotten)) {
+    if (harvestGardenBed(state, plotId).ok) audio.playHarvestChime();
+    syncUi();
+    return;
   }
+
   const prevTool = state.activeTool;
-  const res = useActiveToolOnBed(state, plotId);
+  const res = prevTool === 'pollinate' ? pollinatePlot(state, plotId) : useActiveToolOnBed(state, plotId);
   if (res.ok) {
     if (prevTool === 'water') audio.playWaterPour();
     else if (prevTool === 'pollinate') audio.playPollinate();
-    else if (prevTool === 'bag') audio.playBagRustle();
-    else if (prevTool === 'tend') audio.playTendPluck();
-    else if (prevTool === 'harvest') audio.playHarvestChime();
     else audio.playPlant();
   }
   syncUi();
 }
 
 const callbacks = {
+  onFirstGesture() {
+    if (!state.showMode && audio.unlockOnGesture()) {
+      state.muted = false;
+      syncUi();
+    }
+  },
+  canDragWater() {
+    return state.activeTool === 'water' && !state.fairResult && !state.helpOpen && state.phase === 'playing';
+  },
   onHover(target) {
     hoverTarget = target;
     canvas.style.cursor = target ? 'pointer' : 'default';
@@ -66,7 +85,6 @@ const callbacks = {
     actOnBed(state.selectedBed);
   },
   onMoveDir(dx, dy) {
-    // 2D grid: [6, 0, 1, 2] on row 0; [7, 3, 4, 5] on row 1
     const rows = [[6, 0, 1, 2], [7, 3, 4, 5]];
     let r = 0;
     let c = 1;
@@ -84,12 +102,8 @@ const callbacks = {
     selectTool(state, toolId);
     syncUi();
   },
-  onBuy(itemId) {
-    if (buyMarketItem(state, itemId).ok) audio.playCoinClink();
-    syncUi();
-  },
-  onRefill() {
-    if (refillWateringCan(state).ok) audio.playWaterPour();
+  onPumpWell() {
+    if (pumpWellToPond(state).ok) audio.playWaterPour();
     syncUi();
   },
   onSpray() {
@@ -101,15 +115,32 @@ const callbacks = {
     syncUi();
   },
   onEnterContest() {
-    if (enterVillageContest(state).ok) audio.playMarketRegister();
+    if (enterVillageContest(state, true).ok) audio.playFairFanfare();
+    syncUi();
+  },
+  onDismissFair() {
+    state.fairResult = null;
+    syncUi();
+  },
+  onDismissModal() {
+    if (state.fairResult) state.fairResult = null;
+    else if (state.helpOpen) state.helpOpen = false;
     syncUi();
   },
   onSell() {
-    if (sellBasketAtMarket(state).ok) audio.playMarketRegister();
+    const res = sellBasketAtMarket(state);
+    if (res.ok) {
+      if (res.fine > 0) audio.playFineAlarm();
+      else audio.playMarketRegister();
+    }
     syncUi();
   },
   onEndDay() {
-    if (advanceNightAndGrow(state).ok) audio.playNightBell();
+    const res = advanceNightAndGrow(state);
+    if (res.ok) {
+      if (res.bankrupt || res.runoffFine > 0) audio.playFineAlarm();
+      else audio.playNightBell();
+    }
     syncUi();
   },
   onRestart() {

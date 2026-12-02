@@ -2,6 +2,9 @@ import { SEED_ORDER } from './crops.js';
 import { BED_LAYOUT, CANVAS_H, CANVAS_W, STALL_BOX, WELL_BOX } from './renderer.js';
 
 export function bindGardenControls(canvas, handlers) {
+  let isDragging = false;
+  let lastDraggedBed = null;
+
   function toCanvasPoint(event) {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -25,38 +28,59 @@ export function bindGardenControls(canvas, handlers) {
     return null;
   }
 
-  canvas.addEventListener('mousemove', (event) => handlers.onHover(hitTest(toCanvasPoint(event))));
+  canvas.addEventListener('mousedown', (event) => {
+    handlers.onFirstGesture?.();
+    const target = hitTest(toCanvasPoint(event));
+    if (target && target.startsWith('bed:') && handlers.canDragWater?.()) {
+      isDragging = true;
+      lastDraggedBed = target;
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+    lastDraggedBed = null;
+  });
+
+  canvas.addEventListener('mousemove', (event) => {
+    const target = hitTest(toCanvasPoint(event));
+    handlers.onHover(target);
+    if (isDragging && target && target.startsWith('bed:') && target !== lastDraggedBed && handlers.canDragWater?.()) {
+      lastDraggedBed = target;
+      handlers.onBedClick(Number(target.slice(4)));
+    }
+  });
   canvas.addEventListener('mouseleave', () => handlers.onHover(null));
   canvas.addEventListener('click', (event) => {
+    handlers.onFirstGesture?.();
     const target = hitTest(toCanvasPoint(event));
     if (!target) return;
-    if (target === 'well') handlers.onRefill();
+    if (target === 'well') handlers.onPumpWell();
     else if (target === 'stall') handlers.onSell();
     else if (target.startsWith('bed:')) handlers.onBedClick(Number(target.slice(4)));
   });
 
   window.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    handlers.onFirstGesture?.();
     const key = event.key.toLowerCase();
-    if (key === 'w') handlers.onSelectTool('water');
+    if (key === 'q') handlers.onSelectTool('water');
     else if (key === 'p') handlers.onSelectTool('pollinate');
-    else if (key === 'b') handlers.onSelectTool('bag');
-    else if (key === 't') handlers.onSelectTool('tend');
-    else if (key === 'h') handlers.onSelectTool('harvest');
     else if (key === 'x') handlers.onSpray();
     else if (key === 'l') handlers.onToggleFarmhand();
     else if (key === 'j') handlers.onEnterContest();
     else if (key === 'm') handlers.onSell();
-    else if (key === 'f') handlers.onRefill();
+    else if (key === 'f') handlers.onPumpWell();
     else if (key === 'e') handlers.onEndDay();
     else if (key === 'r') handlers.onRestart();
     else if (key === '?') handlers.onToggleHelp();
-    else if (key >= '1' && key <= '8') {
+    else if (key === 'escape') handlers.onDismissModal();
+    else if (key >= '1' && key <= '6') {
       const cropId = SEED_ORDER[Number(key) - 1];
       if (cropId) handlers.onSelectTool(`seed:${cropId}`);
     } else if (key === 'arrowleft' || key === 'a') handlers.onMoveDir(-1, 0);
     else if (key === 'arrowright' || key === 'd') handlers.onMoveDir(1, 0);
-    else if (key === 'arrowup') handlers.onMoveDir(0, -1);
+    else if (key === 'arrowup' || key === 'w') handlers.onMoveDir(0, -1);
     else if (key === 'arrowdown' || key === 's') handlers.onMoveDir(0, 1);
     else if (key === ' ' || key === 'enter') {
       event.preventDefault();

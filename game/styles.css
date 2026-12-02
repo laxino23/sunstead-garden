@@ -201,10 +201,17 @@ body {
   color: var(--ink-soft);
 }
 
-.tool-grid {
+.tool-grid-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  grid-template-columns: 0.98fr 1.12fr 0.95fr;
+  gap: 4px;
+}
+
+.smart-tip {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  text-align: center;
+  line-height: 1.2;
 }
 
 button {
@@ -213,9 +220,7 @@ button {
 }
 
 .tool-btn,
-.btn-mini,
-.seed-pick,
-.seed-buy,
+.seed-btn,
 .btn-helper,
 .btn-fair,
 .btn-sell,
@@ -231,9 +236,7 @@ button {
 }
 
 .tool-btn:hover:not(:disabled),
-.btn-mini:hover:not(:disabled),
-.seed-pick:hover:not(:disabled),
-.seed-buy:hover:not(:disabled),
+.seed-btn:hover:not(:disabled),
 .btn-helper:hover:not(:disabled),
 .btn-fair:hover:not(:disabled),
 .btn-sell:hover:not(:disabled),
@@ -242,9 +245,7 @@ button {
 }
 
 .tool-btn:active:not(:disabled),
-.btn-mini:active:not(:disabled),
-.seed-pick:active:not(:disabled),
-.seed-buy:active:not(:disabled),
+.seed-btn:active:not(:disabled),
 .btn-helper:active:not(:disabled),
 .btn-fair:active:not(:disabled),
 .btn-sell:active:not(:disabled),
@@ -260,8 +261,9 @@ button {
 }
 
 .tool-btn {
-  padding: 5px 7px;
-  text-align: left;
+  padding: 7px 3px;
+  text-align: center;
+  font-size: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -280,76 +282,69 @@ button {
   color: #7c311b;
 }
 
-.supply-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-
-.btn-mini {
-  padding: 4px 4px;
-  font-size: 10px;
-  background: #f4ebd8;
-}
-
-.btn-mini:disabled {
-  opacity: 0.5;
-  cursor: default;
-  box-shadow: none;
-}
-
 .seed-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 6px;
 }
 
-.seed-card {
-  display: flex;
-  gap: 2px;
-}
-
-.seed-pick {
-  flex: 1;
+.seed-btn {
   display: flex;
   flex-direction: column;
-  padding: 4px 5px;
+  gap: 3px;
+  padding: 6px 7px;
   text-align: left;
   min-width: 0;
 }
 
-.seed-card.is-pond .seed-pick {
+.seed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}
+
+.seed-btn.is-pond {
   background: #eaf7f8;
   border-color: #3d757e;
 }
 
-.seed-card.is-selected .seed-pick {
+.seed-btn.is-selected {
   background: #2b4433;
   color: #fff9eb;
   border-color: #1c2e22;
 }
 
-.seed-card.is-selected .seed-sub {
+.seed-btn.is-selected .seed-sub {
   color: #d3ddd1;
 }
 
+.seed-btn.is-selected .seed-cost {
+  background: rgba(255, 249, 235, 0.2);
+  color: #fff9eb;
+}
+
 .seed-name {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.seed-cost {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #f3e4c3;
+  font-size: 9.5px;
+  color: #6b461c;
+  flex-shrink: 0;
+}
+
 .seed-sub {
   font-size: 9.5px;
   color: var(--ink-soft);
-}
-
-.seed-buy {
-  padding: 0 5px;
-  font-size: 10px;
-  background: #f6e7c8;
 }
 
 .btn-helper {
@@ -551,4 +546,78 @@ button {
   margin: 0 0 16px;
   font-size: 12.5px;
   line-height: 1.5;
+}
+
+.fair-judge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.fair-judge-entry {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffaf0;
+  border: 2px solid #d49b35;
+  text-align: left;
+}
+
+.judge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-cartoon);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.judge-prize {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dff0dc;
+  color: #1f4f24;
+  font-size: 11.5px;
+}
+
+.judge-vs-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.judge-col {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #f2ead8;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-cartoon);
+  font-size: 11.5px;
+}
+
+.judge-col.is-win {
+  background: #fdeec8;
+  border: 1.5px solid #d4962a;
+}
+
+.judge-col small {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+
+.vs-badge {
+  font-family: var(--font-cartoon);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.judge-quip {
+  margin: 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: #465345;
 }

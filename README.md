@@ -8,10 +8,10 @@ A hand-drawn **crayon & watercolor picture-book gardening game** across **Spring
 
 ## Features
 - **Seasonal Rent & Bankruptcy Risk**: Pay seasonal rent at the end of Day 4 (`65g`), Day 8 (`150g`), and Day 12 (`260g`). Running out of cash forecloses the farm (`Bankrupt` game over).
-- **Dual-Habitat & Rare Hybrids**: Grow 6 land crops (`Radish`, `Lettuce`, `Marigold`, `Berry`, `Tomato`, `Pumpkin`), 2 aquatic pond crops (`Watercress`, `Sacred Lotus`), and cross-pollinate (`[P]`) 3 rare hybrids (`Sunburst Heirloom`, `Frostmoon Pumpkin`, `Ruby Dewberry`).
-- **Pests, Crop Rot, Organic Fines & Farmhand**: Unattended pests (`Cabbage Looper`, `Sap Aphids`, `Squash Beetle`) or `Powdery Mildew` rot crops after 2 nights. Hand-tend (`[T]`) or hire the **Organic Farmhand (`18g/day`, `[L]`)** to keep Organic at 100% (`+30%` price); overusing chemical spray (`[X]`) triggers **food-safety customer fines (`-50g`)** and inspector runoff fines (`-40g`).
-- **6-Day Village Fairs (`[J]`)**: Day 6 **Summer Best-Of Show** (`+80g`), and Day 12 **Giant Pumpkin Crown** (`+120g`) + **Worst-Tasting Oddity Fair** (`+95g`, where rotten or bug-bitten oddities win!).
-- **Icon-First Almanac UI**: Clean `272px` side dock leaves the crayon garden & lotus pond as the hero.
+- **Dual-Habitat & Rare Hybrids**: Grow 4 land crops (`Radish`, `Marigold`, `Tomato`, `Pumpkin`), 2 aquatic pond crops (`Watercress`, `Sacred Lotus`), and cross-pollinate (`[P]`) 3 rare hybrids (`Sunburst Heirloom`, `Frostmoon Pumpkin`, `Ruby Dewberry`).
+- **Smart-Click & Streamlined Dock**: Click ripe crops to harvest, pests/weeds to hand-tend, or drag across beds to water (`[Q]`). Empty seed packets auto-buy when planted directly!
+- **Pests, Crop Rot, Organic Fines & Farmhand**: Unattended pests or `Powdery Mildew` rot crops after 2 nights. Hand-tend or hire the **Organic Farmhand (`18g/day`, `[L]`)** to keep Organic high (`+30%` price); overusing chemical spray (`[X]`) triggers **food-safety customer fines (`-50g`)** and inspector runoff fines (`-40g`).
+- **6-Day Village Fairs (`[J]`) with Judge Awards**: Day 6 **Summer Best-Of Show** (`+80g`), and Day 12 **Giant Pumpkin Crown** (`+120g`) + **Worst-Tasting Oddity Fair** (`+95g`, where rotten or bug-bitten oddities win!), complete with NPC rival comparison cards.
 
 ## Play Locally
 

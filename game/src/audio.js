@@ -2,10 +2,12 @@ export class GardenAudioEngine {
   constructor() {
     this.ctx = null;
     this.muted = true;
+    this.userMuted = false;
   }
 
   setMuted(muted) {
     this.muted = muted;
+    this.userMuted = muted;
     if (!muted && !this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) this.ctx = new AudioCtx();
@@ -13,6 +15,12 @@ export class GardenAudioEngine {
     if (this.ctx && this.ctx.state === 'suspended' && !muted) {
       this.ctx.resume().catch(() => {});
     }
+  }
+
+  unlockOnGesture() {
+    if (this.userMuted || !this.muted) return false;
+    this.setMuted(false);
+    return true;
   }
 
   tone(freq, duration, type = 'sine', gainPeak = 0.08, delay = 0) {
@@ -81,5 +89,17 @@ export class GardenAudioEngine {
   playNightBell() {
     this.tone(392, 0.28, 'sine', 0.07, 0);
     this.tone(293.66, 0.36, 'sine', 0.06, 0.14);
+  }
+
+  playFairFanfare() {
+    this.tone(523.25, 0.12, 'triangle', 0.08, 0);
+    this.tone(659.25, 0.12, 'triangle', 0.08, 0.09);
+    this.tone(783.99, 0.12, 'triangle', 0.08, 0.18);
+    this.tone(1046.5, 0.28, 'triangle', 0.09, 0.27);
+  }
+
+  playFineAlarm() {
+    this.tone(246.94, 0.18, 'sawtooth', 0.05, 0);
+    this.tone(185, 0.28, 'sawtooth', 0.05, 0.14);
   }
 }

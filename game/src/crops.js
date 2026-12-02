@@ -80,7 +80,7 @@ const WEATHER_CALENDAR = [
   'frost',    // D12 Autumn
 ];
 
-export const SEED_ORDER = ['radish', 'lettuce', 'marigold', 'strawberry', 'tomato', 'pumpkin', 'watercress', 'lotus'];
+export const SEED_ORDER = ['radish', 'marigold', 'tomato', 'pumpkin', 'watercress', 'lotus'];
 export const CROP_ORDER = [...SEED_ORDER, 'sunburst_tomato', 'frostmoon_pumpkin', 'ruby_dewberry'];
 
 export const CROP_CATALOG = {
@@ -91,28 +91,12 @@ export const CROP_CATALOG = {
     habitat: 'land',
     nights: 2,
     seedCost: 6,
-    baseValue: 16,
+    baseValue: 20,
     favoriteSeason: 'spring',
     pollination: 'self',
-    baggable: false,
     pest: 'looper',
     frostHardy: true,
     accent: '#d64545',
-  },
-  lettuce: {
-    id: 'lettuce',
-    name: 'Butter Lettuce',
-    shortName: 'Lettuce',
-    habitat: 'land',
-    nights: 3,
-    seedCost: 9,
-    baseValue: 24,
-    favoriteSeason: 'spring',
-    pollination: 'self',
-    baggable: false,
-    pest: 'looper',
-    frostHardy: false,
-    accent: '#78b856',
   },
   marigold: {
     id: 'marigold',
@@ -121,29 +105,13 @@ export const CROP_CATALOG = {
     habitat: 'land',
     nights: 3,
     seedCost: 10,
-    baseValue: 22,
+    baseValue: 26,
     favoriteSeason: 'autumn',
     pollination: 'bee',
-    baggable: false,
     companionAura: true,
     pest: null,
     frostHardy: true,
     accent: '#e8a229',
-  },
-  strawberry: {
-    id: 'strawberry',
-    name: 'Starlight Berry',
-    shortName: 'Berry',
-    habitat: 'land',
-    nights: 4,
-    seedCost: 14,
-    baseValue: 38,
-    favoriteSeason: 'summer',
-    pollination: 'bee',
-    baggable: true,
-    pest: 'aphid',
-    frostHardy: false,
-    accent: '#e0485e',
   },
   tomato: {
     id: 'tomato',
@@ -151,11 +119,10 @@ export const CROP_CATALOG = {
     shortName: 'Tomato',
     habitat: 'land',
     nights: 4,
-    seedCost: 16,
-    baseValue: 44,
+    seedCost: 15,
+    baseValue: 52,
     favoriteSeason: 'summer',
     pollination: 'hand',
-    baggable: true,
     pest: 'aphid',
     frostHardy: false,
     accent: '#d94832',
@@ -167,10 +134,9 @@ export const CROP_CATALOG = {
     habitat: 'land',
     nights: 5,
     seedCost: 22,
-    baseValue: 74,
+    baseValue: 88,
     favoriteSeason: 'autumn',
     pollination: 'hand',
-    baggable: true,
     pest: 'beetle',
     frostHardy: true,
     accent: '#de7826',
@@ -182,10 +148,9 @@ export const CROP_CATALOG = {
     habitat: 'pond',
     nights: 2,
     seedCost: 8,
-    baseValue: 22,
+    baseValue: 26,
     favoriteSeason: 'spring',
     pollination: 'self',
-    baggable: false,
     pest: null,
     frostHardy: true,
     accent: '#3fa382',
@@ -197,10 +162,9 @@ export const CROP_CATALOG = {
     habitat: 'pond',
     nights: 4,
     seedCost: 18,
-    baseValue: 56,
+    baseValue: 66,
     favoriteSeason: 'summer',
     pollination: 'bee',
-    baggable: false,
     pest: null,
     frostHardy: false,
     accent: '#e47ba3',
@@ -212,10 +176,9 @@ export const CROP_CATALOG = {
     habitat: 'land',
     nights: 4,
     seedCost: 0,
-    baseValue: 108,
+    baseValue: 128,
     favoriteSeason: 'summer',
     pollination: 'hand',
-    baggable: true,
     isHybrid: true,
     pest: 'aphid',
     frostHardy: true,
@@ -228,10 +191,9 @@ export const CROP_CATALOG = {
     habitat: 'land',
     nights: 5,
     seedCost: 0,
-    baseValue: 188,
+    baseValue: 215,
     favoriteSeason: 'autumn',
     pollination: 'hand',
-    baggable: true,
     isHybrid: true,
     pest: null,
     frostHardy: true,
@@ -244,10 +206,9 @@ export const CROP_CATALOG = {
     habitat: 'land',
     nights: 4,
     seedCost: 0,
-    baseValue: 96,
+    baseValue: 118,
     favoriteSeason: 'autumn',
     pollination: 'bee',
-    baggable: true,
     isHybrid: true,
     pest: 'aphid',
     frostHardy: true,
@@ -258,7 +219,7 @@ export const CROP_CATALOG = {
 export const HYBRID_RECIPES = {
   'marigold+tomato': 'sunburst_tomato',
   'lotus+pumpkin': 'frostmoon_pumpkin',
-  'radish+strawberry': 'ruby_dewberry',
+  'lotus+radish': 'ruby_dewberry',
 };
 
 export const PEST_CATALOG = {
@@ -270,27 +231,6 @@ export const PEST_CATALOG = {
 export const DISEASE_CATALOG = {
   mildew: { id: 'mildew', name: 'Powdery Mildew' },
 };
-
-export const SEASON_CONTRACTS = [
-  {
-    id: 'spring-pond-crate',
-    title: 'Spring & Pond Fresh Crate',
-    reqs: { radish: 1, lettuce: 1, watercress: 1 },
-    bonus: 35,
-  },
-  {
-    id: 'summer-pollinated',
-    title: 'Pollinated Orchard & Lotus',
-    reqs: { tomato: 1, lotus: 1, marigold: 1 },
-    bonus: 65,
-  },
-  {
-    id: 'autumn-hybrid-crown',
-    title: 'Rare Hybrid Harvest Crown',
-    reqs: { pumpkin: 1, hybridAny: 1 },
-    bonus: 110,
-  },
-];
 
 export function getHybridForPair(cropA, cropB) {
   if (!cropA || !cropB || cropA === cropB) return null;
@@ -341,9 +281,8 @@ export function getMarketUnitPrice(lot, seasonId, organicScore, marketTrend = {}
   if (!crop) return 0;
   let value = crop.baseValue;
   if (crop.favoriteSeason === seasonId) value *= 1.35;
-  if (lot.pollinated) value *= 1.4;
-  if (lot.bagged) value *= 1.6;
-  if (lot.companionBoost) value *= 1.25;
+  if (lot.pollinated) value *= 1.5;
+  if (lot.companionBoost) value *= 1.3;
   value *= getOrganicMultiplier(organicScore);
   if (!crop.isHybrid && soldCountThisSeason >= 3) value *= 0.75;
   const trendKey = crop.isHybrid ? 'hybrid' : crop.habitat === 'pond' ? 'pond' : 'land';

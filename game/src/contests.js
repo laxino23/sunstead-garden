@@ -9,7 +9,11 @@ export const VILLAGE_CONTESTS = [
     metric: 'vividSweet',
     prize: 80,
     minScore: 55,
-    hint: 'Sun-ripened, pollinated & bagged Tomatoes, Berries, or Lotus.',
+    hint: 'Sun-ripened, pollinated Tomatoes, Dewberry, Lotus, or Radish.',
+    rivalName: "Barnaby's Orchard Melon",
+    rivalScore: 58,
+    rivalUnit: 'pt',
+    judgeQuip: '"Bursting with sun-ripened sweetness — blue ribbon!"',
   },
   {
     id: 'giant_pumpkin',
@@ -22,6 +26,10 @@ export const VILLAGE_CONTESTS = [
     prize: 120,
     minScore: 5,
     hint: 'Heaviest Crown Pumpkin or rare Frostmoon Pumpkin hybrid.',
+    rivalName: "Mayor Greta's Prize Squash",
+    rivalScore: 8.4,
+    rivalUnit: 'kg',
+    judgeQuip: '"Nearly bent the brass town scales in half!"',
   },
   {
     id: 'worst_tasting',
@@ -34,6 +42,10 @@ export const VILLAGE_CONTESTS = [
     prize: 95,
     minScore: 42,
     hint: 'Rotten, bug-bitten, mildewed, or sprayed oddities win big!',
+    rivalName: "Old Pete's Muddy Turnip",
+    rivalScore: 41,
+    rivalUnit: '%',
+    judgeQuip: '"*Gags* Truly dreadful! First place by a landslide!"',
   },
 ];
 
@@ -50,19 +62,20 @@ export function getNextContest(day) {
 }
 
 export function computeProduceTraits(plot, crop, organicScore, weatherId) {
-  const isSweetOrRed = ['strawberry', 'ruby_dewberry', 'tomato', 'sunburst_tomato', 'radish', 'lotus'].includes(crop.id);
+  const isSweetOrRed = ['ruby_dewberry', 'tomato', 'sunburst_tomato', 'radish', 'lotus'].includes(crop.id);
   const isGourd = ['pumpkin', 'frostmoon_pumpkin'].includes(crop.id);
 
-  let vividSweet = isSweetOrRed ? 68 : 42;
-  if (plot.pollinated) vividSweet += 14;
-  if (plot.bagged) vividSweet += 16;
-  if (crop.isHybrid) vividSweet += 10;
+  let vividSweet = isSweetOrRed ? 68 : 44;
+  if (plot.pollinated) vividSweet += 18;
+  if (plot.companionBoost) vividSweet += 10;
+  if (organicScore >= 90) vividSweet += 8;
+  if (crop.isHybrid) vividSweet += 12;
   if (weatherId === 'sunny' || weatherId === 'heatwave') vividSweet += 6;
   if (plot.pest || plot.disease || plot.rotten) vividSweet -= 26;
 
   let weightKg = isGourd ? 10.6 : crop.id.includes('tomato') || crop.id === 'lotus' ? 2.4 : 0.9;
-  if (plot.pollinated) weightKg *= 1.25;
-  if (plot.bagged) weightKg *= 1.18;
+  if (plot.pollinated) weightKg *= 1.32;
+  if (plot.companionBoost) weightKg *= 1.15;
   if (crop.id === 'frostmoon_pumpkin') weightKg *= 1.38;
   if (plot.moisture >= 70) weightKg *= 1.1;
 

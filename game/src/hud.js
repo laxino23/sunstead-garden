@@ -49,27 +49,26 @@ export function renderHud(state, callbacks) {
     <span class="stat-chip">${today.season.name} D${today.seasonDay}/4</span>
     <span class="stat-chip gold-chip">🪙 ${state.gold}g</span>
     ${rentTag ? `<span class="stat-chip rent-chip" title="Seasonal rent due at end of day">${rentTag}</span>` : ''}
-    <span class="stat-chip">🚿 ${state.canCharges}/${state.canMax}</span>
-    <span class="stat-chip ${orgClass}">🌿 ${state.organicScore}%</span>
-    <span class="stat-chip">🐝 ${state.beeCount}</span>
-    <button class="btn-ghost" data-action="toggle-sound">${state.muted ? '🔇' : '🔊'}</button>
-    <button class="btn-ghost" data-action="toggle-help">?</button>
+    <span class="stat-chip ${orgClass}" title="Organic Reputation (affects market price & fines)">🌿 ${state.organicScore}%</span>
+    <button class="btn-ghost" data-action="toggle-sound" title="Toggle Sound">${state.muted ? '🔇' : '🔊'}</button>
+    <button class="btn-ghost" data-action="toggle-help" title="Quick Guide [?]">?</button>
   `;
 
-  const brushLabel = state.pollenBrush ? `Poll: ${CROP_CATALOG[state.pollenBrush].shortName}` : 'Pollinate';
+  const brushLabel = state.pollenBrush ? CROP_CATALOG[state.pollenBrush].shortName : 'Poll [P]';
   const seedButtons = SEED_ORDER.map((cropId, index) => {
     const crop = CROP_CATALOG[cropId];
     const count = state.seeds[cropId] ?? 0;
     const isSelected = state.activeTool === `seed:${cropId}`;
     const habTag = crop.habitat === 'pond' ? '🌊' : '🌱';
     const habCls = crop.habitat === 'pond' ? 'is-pond' : 'is-land';
-    return `<div class="seed-card ${habCls} ${isSelected ? 'is-selected' : ''}">
-      <button class="seed-pick" data-tool="seed:${cropId}" title="${crop.name} (${crop.nights}n · ${crop.baseValue}g)">
+    const stockTxt = count > 0 ? `[${index + 1}] ×${count}` : `[${index + 1}] Auto-buy`;
+    return `<button class="seed-btn ${habCls} ${isSelected ? 'is-selected' : ''}" data-tool="seed:${cropId}" title="${crop.name} · ${crop.nights} nights · sells ~${crop.baseValue}g (auto-buys if empty)">
+      <div class="seed-top">
         <span class="seed-name">${habTag} ${crop.shortName}</span>
-        <span class="seed-sub">[${index + 1}] ×${count}</span>
-      </button>
-      <button class="seed-buy" data-buy="${cropId}" title="Buy 1 (${crop.seedCost}g)">+${crop.seedCost}g</button>
-    </div>`;
+        <span class="seed-cost">${crop.seedCost}g</span>
+      </div>
+      <span class="seed-sub">${stockTxt}</span>
+    </button>`;
   }).join('');
 
   const basketValue = getBasketTotalValue(state);
@@ -92,28 +91,21 @@ export function renderHud(state, callbacks) {
   dockEl.innerHTML = `
     <div class="panel-section">
       <div class="section-head">Tools</div>
-      <div class="tool-grid">
-        <button class="tool-btn ${state.activeTool === 'water' ? 'is-selected' : ''}" data-tool="water">🚿 Water</button>
-        <button class="tool-btn ${state.activeTool === 'pollinate' ? 'is-selected' : ''}" data-tool="pollinate">🖌 ${brushLabel}</button>
-        <button class="tool-btn ${state.activeTool === 'bag' ? 'is-selected' : ''}" data-tool="bag">📦 Bag (${state.paperBags})</button>
-        <button class="tool-btn ${state.activeTool === 'tend' ? 'is-selected' : ''}" data-tool="tend">🧤 Tend</button>
-        <button class="tool-btn ${state.activeTool === 'harvest' ? 'is-selected' : ''}" data-tool="harvest">🧺 Pick</button>
-        <button class="tool-btn btn-warn" data-action="spray" title="Clears pests/mildew (6g), -20% Organic & residue risk">🧪 Spray 6g</button>
+      <div class="tool-grid-3">
+        <button class="tool-btn ${state.activeTool === 'water' ? 'is-selected' : ''}" data-tool="water" title="Smart Tool [Q]: Waters beds, picks ripe, tends pests">🚿 Smart [Q]</button>
+        <button class="tool-btn ${state.activeTool === 'pollinate' ? 'is-selected' : ''}" data-tool="pollinate" title="Brush blooms [P] to +50% value or cross-breed hybrids">🖌 ${brushLabel}</button>
+        <button class="tool-btn btn-warn" data-action="spray" title="Clears all pests/mildew (6g), -20% Organic & residue fine risk">🧪 Spray 6g</button>
       </div>
-      <div class="supply-row">
-        <button class="btn-mini" data-buy="paper-bags">+2 Bag 10g</button>
-        <button class="btn-mini" data-buy="beehive">+2 Bee 28g</button>
-        <button class="btn-mini" data-buy="upgrade-can" ${state.canTier >= 2 ? 'disabled' : ''}>${state.canTier >= 2 ? 'Can+ ✓' : 'Can+ 42g'}</button>
-      </div>
+      <div class="smart-tip">Click ripe crops to pick · click pests to tend</div>
     </div>
 
     <div class="panel-section">
-      <div class="section-head">Seeds</div>
+      <div class="section-head">Seeds (Click Bed to Plant / Buy)</div>
       <div class="seed-grid">${seedButtons}</div>
     </div>
 
     <div class="panel-section">
-      <div class="section-head">Farm & Market (${ecoTag})</div>
+      <div class="section-head">Farm & Fair (${ecoTag})</div>
       <button class="btn-helper ${state.farmhandHired ? 'is-hired' : ''}" data-action="toggle-farmhand" title="Waters 3 dry beds & tends 2 plots each morning organically">
         <span>🧑‍🌾 Helper · ${FARMHAND_DAILY_WAGE}g/d</span>
         <b>${state.farmhandHired ? 'Active ✓' : 'Hire [L]'}</b>
@@ -168,15 +160,46 @@ export function renderHud(state, callbacks) {
         <button class="btn-end-day" data-action="restart">Play Another Season [R]</button>
       </div>
     `;
+  } else if (state.fairResult) {
+    const totalPrize = state.fairResult.entries.reduce((s, e) => s + e.prize, 0);
+    const cardsHtml = state.fairResult.entries.map((entry) => `
+      <div class="fair-judge-entry" style="border-color:${entry.contest.color}">
+        <div class="judge-head">
+          <span>${entry.contest.glyph} <strong>${entry.contest.title}</strong></span>
+          <span class="judge-prize">+${entry.prize}g</span>
+        </div>
+        <div class="judge-vs-row">
+          <div class="judge-col is-win">
+            <small>Your ${entry.cropName}</small>
+            <b>${entry.score} ${entry.rivalUnit} ★</b>
+          </div>
+          <span class="vs-badge">VS</span>
+          <div class="judge-col">
+            <small>${entry.rivalName}</small>
+            <b>${entry.rivalScore} ${entry.rivalUnit}</b>
+          </div>
+        </div>
+        <p class="judge-quip">${entry.judgeQuip}</p>
+      </div>
+    `).join('');
+    modalEl.classList.remove('hidden');
+    modalEl.innerHTML = `
+      <div class="modal-card fair-judge-card">
+        <div class="ribbon">Day ${state.fairResult.day} Village Fair Results</div>
+        <h2>Blue Ribbon Winner! (+${totalPrize}g)</h2>
+        <div class="fair-judge-list">${cardsHtml}</div>
+        <button class="btn-end-day" data-action="dismiss-fair">Collect Ribbon [Esc]</button>
+      </div>
+    `;
   } else if (state.helpOpen) {
     modalEl.classList.remove('hidden');
     modalEl.innerHTML = `
       <div class="modal-card">
         <h2>Sunstead Quick Guide</h2>
         <ul class="help-list">
-          <li><strong>Rent & Cashflow:</strong> Rent due D4 (65g), D8 (150g), D12 (260g) — missing rent bankrupts the farm!</li>
-          <li><strong>Hybrids [P]:</strong> Brush <em>Tomato×Marigold</em> → Sunburst, <em>Pumpkin×Lotus</em> → Frostmoon, <em>Berry×Radish</em> → Dewberry.</li>
-          <li><strong>Organic vs Spray:</strong> Unattended pests/mildew rot crops after 2 nights. Hand-tend [T] or hire Helper [L]; Spray [X] risks food-safety fines (-50g)!</li>
+          <li><strong>Smart Tool [Q]:</strong> Waters soil, picks ripe/rotten crops, and hand-tends pests or weeds in one click! Drag across beds to water fast.</li>
+          <li><strong>Hybrids [P]:</strong> Brush <em>Tomato×Marigold</em> → Sunburst, <em>Pumpkin×Lotus</em> → Frostmoon, <em>Radish×Lotus</em> → Dewberry.</li>
+          <li><strong>Rent & Organic Fines:</strong> Rent due D4 (65g), D8 (150g), D12 (260g). Chemical Spray [X] risks -50g food-safety & -40g runoff fines.</li>
           <li><strong>6-Day Fairs [J]:</strong> D6 Best-Of (+80g) · D12 Giant Pumpkin (+120g) & Worst-Tasting Oddity (+95g for rotten/bug-bitten crops!).</li>
         </ul>
         <button class="btn-end-day" data-action="toggle-help">Back to Garden</button>
@@ -192,15 +215,16 @@ export function renderHud(state, callbacks) {
 }
 
 function handlePanelClick(event, callbacks) {
+  callbacks.onFirstGesture?.();
   const target = event.target.closest('button');
   if (!target) return;
   if (target.dataset.tool) callbacks.onSelectTool(target.dataset.tool);
-  else if (target.dataset.buy) callbacks.onBuy(target.dataset.buy);
   else if (target.dataset.action === 'spray') callbacks.onSpray();
   else if (target.dataset.action === 'toggle-farmhand') callbacks.onToggleFarmhand();
   else if (target.dataset.action === 'enter-contest') callbacks.onEnterContest();
+  else if (target.dataset.action === 'dismiss-fair') callbacks.onDismissFair();
   else if (target.dataset.action === 'sell') callbacks.onSell();
-  else if (target.dataset.action === 'refill') callbacks.onRefill();
+  else if (target.dataset.action === 'pump-well') callbacks.onPumpWell();
   else if (target.dataset.action === 'end-day') callbacks.onEndDay();
   else if (target.dataset.action === 'restart') callbacks.onRestart();
   else if (target.dataset.action === 'toggle-help') callbacks.onToggleHelp();

@@ -20,9 +20,7 @@ export function createPlot(id) {
     cropId: null,
     growth: 0,
     moisture: habitat === 'pond' ? 92 : 46,
-    compostDays: 0,
     pollinated: false, // false | 'self' | 'bee' | 'hand'
-    bagged: false,
     weeds: 0,
     pest: null,
     pestAge: 0,
@@ -57,6 +55,11 @@ export function refreshCompanionAuras(state) {
   }
 }
 
+export function refreshBeeCount(state) {
+  const activeMarigolds = state.beds.filter((b) => b.cropId === 'marigold' && getCropGrowthStage(b) >= 3).length;
+  state.beeCount = Math.max(0, Math.min(6, 2 + activeMarigolds - state.pesticideUses));
+}
+
 export function rollMarketTrend(rng) {
   const step = (min, max) => Number((min + rng() * (max - min)).toFixed(2));
   return {
@@ -84,15 +87,11 @@ export function createInitialGardenState(seed = 2026) {
     fineCount: 0,
     bankruptReason: null,
     farmhandHired: false,
+    farmhandBedId: 1,
     soldThisSeason: {},
-    canCharges: 6,
-    canMax: 6,
-    canTier: 1,
-    wellWater: 9,
-    wellMax: 10,
+    wellWater: 6,
+    wellMax: 6,
     pondLevel: 82,
-    compost: 2,
-    paperBags: 3,
     organicScore: 100,
     pesticideUses: 0,
     beeCount: 3,
@@ -101,20 +100,16 @@ export function createInitialGardenState(seed = 2026) {
     selectedBed: 0,
     beds: Array.from({ length: 8 }, (_, i) => createPlot(i)),
     seeds: {
-      radish: 2,
-      lettuce: 2,
+      radish: 3,
       marigold: 2,
-      strawberry: 1,
-      tomato: 1,
+      tomato: 2,
       pumpkin: 1,
       watercress: 2,
       lotus: 1,
     },
     harvested: {
       radish: 0,
-      lettuce: 0,
       marigold: 0,
-      strawberry: 0,
       tomato: 0,
       pumpkin: 0,
       watercress: 0,
@@ -125,11 +120,10 @@ export function createInitialGardenState(seed = 2026) {
     },
     basketLots: [],
     stallDisplay: [],
-    completedContracts: [],
     wonRibbons: [],
     enteredContests: [],
+    fairResult: null,
     hybridsBred: 0,
-    baggedHarvests: 0,
     marketTrend: rollMarketTrend(rng),
     gardener: {
       bedId: 0,
@@ -138,7 +132,7 @@ export function createInitialGardenState(seed = 2026) {
     },
     particles: [],
     popups: [],
-    notice: 'Plant land & pond, mind Day 4 rent (65g), keep Organic high!',
+    notice: 'Smart-click beds to water, pick ripe, or tend pests! Mind Day 4 rent (65g).',
     helpOpen: false,
     muted: true,
     showMode: false,
